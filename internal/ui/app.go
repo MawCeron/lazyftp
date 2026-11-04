@@ -905,6 +905,10 @@ func (a App) handleConnect(msg ConnectMsg) (App, tea.Cmd) {
 		logger = a.protoLog
 	}
 	c := client.New(msg.Protocol, logger)
+	if s, ok := c.(interface{ SetMaxConnections(int) }); ok {
+		limit, _ := a.cfg.TransferLimit()
+		s.SetMaxConnections(limit)
+	}
 	if s, ok := c.(interface{ SetIdentityFile(string) }); ok {
 		s.SetIdentityFile(strings.TrimSpace(msg.Identity))
 	}
@@ -1016,7 +1020,8 @@ func (a App) handleConnected(msg connectedMsg) (App, tea.Cmd) {
 
 	a.connecting = false
 	a.client = msg.client
-	a.manager = transfer.NewManager(msg.client, a.program, config.DefaultTransferLimit)
+	limit, _ := a.cfg.TransferLimit()
+	a.manager = transfer.NewManager(msg.client, a.program, limit)
 	a.connected = true
 	a.connUser = msg.user
 	a.connAddr = msg.addr
@@ -1327,6 +1332,9 @@ func (a App) WithConfig(path string, c config.Config, loadErr error) App {
 	a.connBar = a.connBar.SetFavorites(c.Connections)
 	if loadErr != nil {
 		a.log = a.log.Add("Ignoring config file: "+loadErr.Error(), LogError)
+	}
+	if _, note := c.TransferLimit(); note != "" {
+		a.log = a.log.Add(note, LogError)
 	}
 	return a
 }

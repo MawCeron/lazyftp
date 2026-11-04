@@ -14,6 +14,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/MawCeron/lazyftp/internal/client"
+	"github.com/MawCeron/lazyftp/internal/config"
 	"github.com/MawCeron/lazyftp/internal/model"
 	"github.com/MawCeron/lazyftp/internal/shared"
 )
@@ -814,5 +815,35 @@ func TestFileInfoOverlaySwallowsOtherKeys(t *testing.T) {
 		if _, quit := cmd().(tea.QuitMsg); quit {
 			t.Fatal("q quit the app while the file-info overlay was open")
 		}
+	}
+}
+
+func TestTheTransferLimitComesFromTheConfig(t *testing.T) {
+	a := connecting().WithConfig("", config.Config{MaxTransfers: 3}, nil)
+
+	model, _ := a.Update(connectedMsg{seq: 1, client: &stubClient{}, addr: "example.org:21"})
+	a = model.(App)
+
+	if a.manager == nil || a.manager.Limit() != 3 {
+		t.Fatalf("manager %+v, want a limit of 3", a.manager)
+	}
+}
+
+func TestAnOversizedTransferLimitIsLoggedOnce(t *testing.T) {
+	logged := func(a App) int {
+		n := 0
+		for _, e := range a.log.entries {
+			if strings.Contains(e.Message, "max_transfers") {
+				n++
+			}
+		}
+		return n
+	}
+
+	if n := logged(NewApp(nil, false, nil, "dev", false).WithConfig("", config.Config{MaxTransfers: 40}, nil)); n != 1 {
+		t.Errorf("%d lines about max_transfers = 40, want 1", n)
+	}
+	if n := logged(NewApp(nil, false, nil, "dev", false).WithConfig("", config.Config{}, nil)); n != 0 {
+		t.Errorf("%d lines about an unset limit, want none", n)
 	}
 }
