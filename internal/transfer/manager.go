@@ -6,6 +6,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -175,16 +176,48 @@ func (m *Manager) register() (int64, context.Context) {
 
 // Cancel reports whether the job was still registered: false for an unknown
 // job, one that already finished, or one already cancelled.
+//
+// A job still in the queue is taken out under the lock dispatch uses, so it is
+// either started or removed, never both.
 func (m *Manager) Cancel(id int64) bool {
 	m.mu.Lock()
 	cancel, ok := m.jobs[id]
 	delete(m.jobs, id)
+	var waiting *Job
+	for i, q := range m.queue {
+		if q.job.id == id {
+			waiting = &q.job
+			m.queue = slices.Delete(m.queue, i, i+1)
+			break
+		}
+	}
 	m.mu.Unlock()
 
 	if ok {
 		cancel()
 	}
+	if waiting != nil {
+		m.dropQueued(*waiting)
+	}
 	return ok
+}
+
+// dropQueued closes the books on a job that never ran: no guard will do it.
+func (m *Manager) dropQueued(job Job) {
+	m.active.Add(-1)
+
+	p := m.program()
+	if p == nil {
+		return
+	}
+	message := "Cancelled transfer: " + job.File.Name
+	if job.File.IsDir() {
+		message = "Cancelled: " + job.File.Name
+	}
+	if job.row != 0 {
+		p.Send(shared.TransferCancelledMsg{ID: job.row, Filename: job.File.Name})
+	}
+	p.Send(shared.LogMsg{Message: message, Level: shared.LogInfo})
 }
 
 // forget releases the job's context once its transfer has returned.

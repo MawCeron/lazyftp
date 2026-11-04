@@ -1177,3 +1177,72 @@ func TestAnUnsafeDownloadNameGetsNoRow(t *testing.T) {
 	}
 	waitForIdle(t, m)
 }
+
+func TestCancellingAQueuedJobNeverStartsIt(t *testing.T) {
+	p, msgs := startRecordingProgram(t)
+	c := &gateClient{release: make(chan struct{})}
+	m := NewManager(c, func() *tea.Program { return p }, 1)
+
+	ids := m.Enqueue(uploads("a", "b"))
+	waitFor(t, msgs, isStart)
+	second := waitFor(t, msgs, isStart).(shared.TransferStartMsg)
+	waitFor(t, msgs, isRunning)
+
+	if !m.Cancel(ids[1]) {
+		t.Fatal("Cancel did not find the queued job")
+	}
+	got, ok := waitFor(t, msgs, isCancelled).(shared.TransferCancelledMsg)
+	if !ok || got.ID != second.Transfer.ID {
+		t.Fatalf("cancelled row %d, want the queued row %d", got.ID, second.Transfer.ID)
+	}
+	if n := m.Active(); n != 1 {
+		t.Errorf("Active() = %d, want 1", n)
+	}
+
+	close(c.release)
+	waitFor(t, msgs, isDone)
+	waitForIdle(t, m)
+	if _, _, asked := c.state(); !slices.Equal(asked, []string{"a"}) {
+		t.Errorf("the client was asked for %v, want only a", asked)
+	}
+}
+
+func TestCancellingAQueuedDirectoryLogsItsName(t *testing.T) {
+	p, msgs := startRecordingProgram(t)
+	c := &gateClient{release: make(chan struct{})}
+	c.tree = map[string][]model.FileInfo{"/r/d": {{Name: "x"}, {Name: "y"}}}
+	m := NewManager(c, func() *tea.Program { return p }, 1)
+
+	ids := m.Enqueue([]Job{
+		{File: model.FileInfo{Name: "a"}, Direction: Upload},
+		{File: model.FileInfo{Name: "d", Type: model.FileTypeDir}, RemotePath: "/r", LocalPath: t.TempDir(), Direction: Download},
+	})
+	waitFor(t, msgs, isRunning)
+
+	if !m.Cancel(ids[1]) {
+		t.Fatal("Cancel did not find the queued directory")
+	}
+	waitFor(t, msgs, isLog("Cancelled: d"))
+
+	close(c.release)
+	waitForIdle(t, m)
+	if _, _, asked := c.state(); !slices.Equal(asked, []string{"a"}) {
+		t.Errorf("the client was asked for %v, want only a", asked)
+	}
+}
+
+func TestACancelledQueuedJobDoesNotHoldBackTheNext(t *testing.T) {
+	p, msgs := startRecordingProgram(t)
+	c := &gateClient{release: make(chan struct{})}
+	m := NewManager(c, func() *tea.Program { return p }, 1)
+
+	ids := m.Enqueue(uploads("a", "b", "c"))
+	waitFor(t, msgs, isRunning)
+	m.Cancel(ids[1])
+
+	close(c.release)
+	waitForIdle(t, m)
+	if _, _, asked := c.state(); !slices.Equal(asked, []string{"a", "c"}) {
+		t.Errorf("the client was asked for %v, want a then c", asked)
+	}
+}
