@@ -1016,7 +1016,7 @@ func (a App) handleConnected(msg connectedMsg) (App, tea.Cmd) {
 
 	a.connecting = false
 	a.client = msg.client
-	a.manager = transfer.NewManager(msg.client, a.program)
+	a.manager = transfer.NewManager(msg.client, a.program, config.DefaultTransferLimit)
 	a.connected = true
 	a.connUser = msg.user
 	a.connAddr = msg.addr

@@ -54,20 +54,34 @@ type Manager struct {
 	program func() *tea.Program
 	active  atomic.Int32
 
-	mu   sync.Mutex
-	jobs map[int64]context.CancelFunc
+	mu      sync.Mutex
+	jobs    map[int64]context.CancelFunc
+	limit   int
+	running int
+	queue   []queued
+}
+
+// queued is a job waiting for a free slot, with the function that runs it.
+type queued struct {
+	job Job
+	run func(Job)
 }
 
 // Active counts jobs still running, a recursive directory transfer being one
 // job for its whole tree, including the moments between its files.
 func (m *Manager) Active() int { return int(m.active.Load()) }
 
-func NewManager(c client.Client, p func() *tea.Program) *Manager {
+// NewManager runs at most limit jobs at once and queues the rest; a limit
+// below one is taken as one.
+func NewManager(c client.Client, p func() *tea.Program, limit int) *Manager {
 	return &Manager{
 		client:  c,
 		program: p,
+		limit:   max(limit, 1),
 	}
 }
+
+func (m *Manager) Limit() int { return m.limit }
 
 // Enqueue returns the ID of each job, in order, which Cancel takes.
 func (m *Manager) Enqueue(jobs []Job) []int64 {
@@ -76,16 +90,41 @@ func (m *Manager) Enqueue(jobs []Job) []int64 {
 		job.id, job.ctx = m.register()
 		ids[i] = job.id
 		m.active.Add(1)
+
+		run := m.run
 		switch {
 		case job.File.IsDir() && job.Direction == Upload:
-			go m.guard(job, m.runDir)
+			run = m.runDir
 		case job.File.IsDir() && job.Direction == Download:
-			go m.guard(job, m.runDirDownload)
-		default:
-			go m.guard(job, m.run)
+			run = m.runDirDownload
 		}
+
+		m.mu.Lock()
+		m.queue = append(m.queue, queued{job, run})
+		m.mu.Unlock()
 	}
+	m.dispatch()
 	return ids
+}
+
+// dispatch starts queued jobs, oldest first, while a slot is free.
+func (m *Manager) dispatch() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for m.running < m.limit && len(m.queue) > 0 {
+		q := m.queue[0]
+		m.queue = m.queue[1:]
+		m.running++
+		go m.guard(q.job, q.run)
+	}
+}
+
+// release hands the slot of a job that ended, however it ended, to the next.
+func (m *Manager) release() {
+	m.mu.Lock()
+	m.running--
+	m.mu.Unlock()
+	m.dispatch()
 }
 
 func (m *Manager) register() (int64, context.Context) {
@@ -132,6 +171,7 @@ func (m *Manager) forget(id int64) {
 // the whole tree.
 func (m *Manager) guard(job Job, run func(Job)) {
 	defer m.active.Add(-1)
+	defer m.release()
 	defer m.forget(job.id)
 	defer func() {
 		r := recover()

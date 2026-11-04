@@ -111,7 +111,7 @@ func TestConnectingElsewhereLogsTheOldConnectionClosing(t *testing.T) {
 
 func TestATransferInFlightBlocksDisconnectingAndReconnecting(t *testing.T) {
 	blocker := &blockingClient{release: make(chan struct{})}
-	m := transfer.NewManager(blocker, func() *tea.Program { return headlessProgram(t) })
+	m := transfer.NewManager(blocker, func() *tea.Program { return headlessProgram(t) }, 5)
 	m.Enqueue([]transfer.Job{{File: model.FileInfo{Name: "big.bin"}, LocalPath: t.TempDir(), RemotePath: "/", Direction: transfer.Upload}})
 	t.Cleanup(func() { close(blocker.release) })
 
@@ -133,7 +133,7 @@ func TestATransferInFlightBlocksDisconnectingAndReconnecting(t *testing.T) {
 
 func TestDisconnectWaitsForNothingOnceTransfersFinish(t *testing.T) {
 	blocker := &blockingClient{release: make(chan struct{})}
-	m := transfer.NewManager(blocker, func() *tea.Program { return headlessProgram(t) })
+	m := transfer.NewManager(blocker, func() *tea.Program { return headlessProgram(t) }, 5)
 	m.Enqueue([]transfer.Job{{File: model.FileInfo{Name: "big.bin"}, LocalPath: t.TempDir(), RemotePath: "/", Direction: transfer.Upload}})
 	close(blocker.release)
 	for i := 0; m.Active() > 0; i++ {

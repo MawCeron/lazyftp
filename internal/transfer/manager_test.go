@@ -8,6 +8,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -86,7 +87,7 @@ func (c *dirClient) Delete(string, bool) error   { return nil }
 // unrecovered panic in one of them ends the process with the terminal still in
 // raw mode, so reaching the end of this test is the whole assertion.
 func TestAPanickingTransferDoesNotTakeTheProcessDown(t *testing.T) {
-	m := NewManager(nil, func() *tea.Program { return nil })
+	m := NewManager(nil, func() *tea.Program { return nil }, 5)
 
 	m.guard(Job{File: model.FileInfo{Name: "report.pdf"}}, func(Job) {
 		panic("the server hung up mid-write")
@@ -124,7 +125,7 @@ func TestAPanickingTransferMarksItsOwnRowAsFailed(t *testing.T) {
 		p.Quit()
 		p.Wait()
 	})
-	m := NewManager(&panickingClient{}, func() *tea.Program { return p })
+	m := NewManager(&panickingClient{}, func() *tea.Program { return p }, 5)
 
 	m.guard(Job{File: model.FileInfo{Name: "report.pdf"}, Direction: Upload}, m.run)
 
@@ -266,7 +267,7 @@ func (c *ctxClient) Download(ctx context.Context, remotePath, localPath string, 
 
 func TestCancellingAJobStopsItsTransfer(t *testing.T) {
 	p, msgs := startRecordingProgram(t)
-	m := NewManager(&ctxClient{}, func() *tea.Program { return p })
+	m := NewManager(&ctxClient{}, func() *tea.Program { return p }, 5)
 
 	id := m.Enqueue([]Job{{File: model.FileInfo{Name: "report.pdf"}, Direction: Upload}})[0]
 	started := waitFor(t, msgs, isStart).(shared.TransferStartMsg)
@@ -288,7 +289,7 @@ func TestCancellingAJobStopsItsTransfer(t *testing.T) {
 func TestCancellingOneJobLeavesTheOthersRunning(t *testing.T) {
 	p, msgs := startRecordingProgram(t)
 	c := &ctxClient{release: make(chan struct{})}
-	m := NewManager(c, func() *tea.Program { return p })
+	m := NewManager(c, func() *tea.Program { return p }, 5)
 
 	ids := m.Enqueue([]Job{
 		{File: model.FileInfo{Name: "first.bin"}, Direction: Upload},
@@ -332,7 +333,7 @@ func (c *partialClient) Delete(p string, _ bool) error {
 func TestACancelledDownloadLeavesNoPartialFile(t *testing.T) {
 	p, msgs := startRecordingProgram(t)
 	c := &partialClient{written: make(chan struct{})}
-	m := NewManager(c, func() *tea.Program { return p })
+	m := NewManager(c, func() *tea.Program { return p }, 5)
 	local := t.TempDir()
 
 	id := m.Enqueue([]Job{{
@@ -358,7 +359,7 @@ func TestACancelledDownloadLeavesNoPartialFile(t *testing.T) {
 func TestACancelledUploadDeletesTheRemotePartial(t *testing.T) {
 	p, msgs := startRecordingProgram(t)
 	c := &partialClient{}
-	m := NewManager(c, func() *tea.Program { return p })
+	m := NewManager(c, func() *tea.Program { return p }, 5)
 
 	id := m.Enqueue([]Job{{
 		File:       model.FileInfo{Name: "big.iso"},
@@ -427,7 +428,7 @@ func TestCancellingADirectoryStopsItsRemainingFiles(t *testing.T) {
 	c := &ctxClient{dirClient: dirClient{tree: map[string][]model.FileInfo{
 		"/pub/photos": {{Name: "a.jpg"}, {Name: "b.jpg"}, {Name: "c.jpg"}},
 	}}}
-	m := NewManager(c, func() *tea.Program { return p })
+	m := NewManager(c, func() *tea.Program { return p }, 5)
 
 	id := m.Enqueue([]Job{{
 		File:       model.FileInfo{Name: "photos", Type: model.FileTypeDir},
@@ -464,7 +465,7 @@ func TestCancellingBetweenFilesStopsTheDirectory(t *testing.T) {
 			"/pub/photos": {{Name: "a.jpg"}, {Name: "b.jpg"}, {Name: "c.jpg"}},
 		}},
 	}
-	m := NewManager(c, func() *tea.Program { return p })
+	m := NewManager(c, func() *tea.Program { return p }, 5)
 	c.afterPass = func() { m.Cancel(<-ids) }
 
 	ids <- m.Enqueue([]Job{{
@@ -501,7 +502,7 @@ func TestCancellingBetweenFilesStopsAnUploadedDirectory(t *testing.T) {
 		os.WriteFile(filepath.Join(local, "photos", name), []byte(name), 0o644)
 	}
 	c := &ctxClient{pass: map[string]bool{"a.jpg": true}}
-	m := NewManager(c, func() *tea.Program { return p })
+	m := NewManager(c, func() *tea.Program { return p }, 5)
 	c.afterPass = func() { m.Cancel(<-ids) }
 
 	ids <- m.Enqueue([]Job{{
@@ -534,7 +535,7 @@ func TestACancelledDirectoryWalkStartsNothing(t *testing.T) {
 	os.MkdirAll(filepath.Join(local, "photos"), 0o755)
 	os.WriteFile(filepath.Join(local, "photos", "a.jpg"), []byte("a"), 0o644)
 	c := &dirClient{tree: map[string][]model.FileInfo{"/pub/photos": {{Name: "a.jpg"}}}}
-	m := NewManager(c, func() *tea.Program { return p })
+	m := NewManager(c, func() *tea.Program { return p }, 5)
 	dir := Job{
 		File:       model.FileInfo{Name: "photos", Type: model.FileTypeDir},
 		LocalPath:  local,
@@ -559,7 +560,7 @@ func TestAJobCancelledBeforeItStartsTouchesNothing(t *testing.T) {
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()
 	c := &dirClient{}
-	m := NewManager(c, func() *tea.Program { return p })
+	m := NewManager(c, func() *tea.Program { return p }, 5)
 
 	m.run(Job{File: model.FileInfo{Name: "report.pdf"}, Direction: Upload, ctx: cancelled})
 	m.run(Job{File: model.FileInfo{Name: "report.pdf"}, Direction: Download, ctx: cancelled})
@@ -572,7 +573,7 @@ func TestAJobCancelledBeforeItStartsTouchesNothing(t *testing.T) {
 
 func TestCancellingAJobThatIsGoneDoesNothing(t *testing.T) {
 	p, msgs := startRecordingProgram(t)
-	m := NewManager(&ctxClient{pass: map[string]bool{"fast.bin": true}}, func() *tea.Program { return p })
+	m := NewManager(&ctxClient{pass: map[string]bool{"fast.bin": true}}, func() *tea.Program { return p }, 5)
 
 	if m.Cancel(12345) {
 		t.Error("Cancel reported a job that never existed")
@@ -594,7 +595,7 @@ func TestCancellingAJobThatIsGoneDoesNothing(t *testing.T) {
 
 func TestCancellingTheSameJobTwiceCancelsItOnce(t *testing.T) {
 	p, msgs := startRecordingProgram(t)
-	m := NewManager(&ctxClient{}, func() *tea.Program { return p })
+	m := NewManager(&ctxClient{}, func() *tea.Program { return p }, 5)
 
 	id := m.Enqueue([]Job{{File: model.FileInfo{Name: "stuck.bin"}, Direction: Upload}})[0]
 	waitFor(t, msgs, isStart)
@@ -607,7 +608,7 @@ func TestCancellingTheSameJobTwiceCancelsItOnce(t *testing.T) {
 }
 
 func TestGuardRunsTheTransfer(t *testing.T) {
-	m := NewManager(nil, func() *tea.Program { return nil })
+	m := NewManager(nil, func() *tea.Program { return nil }, 5)
 
 	var got string
 	m.guard(Job{File: model.FileInfo{Name: "report.pdf"}}, func(j Job) {
@@ -637,7 +638,7 @@ func TestRunDirDownloadRecreatesTheTreeLocally(t *testing.T) {
 		},
 	}
 	prog := startHeadlessProgram(t)
-	m := NewManager(stub, func() *tea.Program { return prog })
+	m := NewManager(stub, func() *tea.Program { return prog }, 5)
 
 	m.runDirDownload(Job{
 		File:       model.FileInfo{Name: "photos", Type: model.FileTypeDir},
@@ -680,7 +681,7 @@ func TestRunDirDownloadContinuesPastAFailedEntry(t *testing.T) {
 		},
 	}
 	prog := startHeadlessProgram(t)
-	m := NewManager(stub, func() *tea.Program { return prog })
+	m := NewManager(stub, func() *tea.Program { return prog }, 5)
 
 	m.runDirDownload(Job{
 		File:       model.FileInfo{Name: "photos", Type: model.FileTypeDir},
@@ -709,7 +710,7 @@ func TestRunDirUploadsDirectoryTree(t *testing.T) {
 
 	stub := &dirClient{tree: map[string][]model.FileInfo{}}
 	prog := startHeadlessProgram(t)
-	m := NewManager(stub, func() *tea.Program { return prog })
+	m := NewManager(stub, func() *tea.Program { return prog }, 5)
 
 	m.runDir(Job{
 		File:       model.FileInfo{Name: filepath.Base(tmp), Type: model.FileTypeDir},
@@ -766,7 +767,7 @@ func TestRunDirMergesIntoAnAlreadyExistingRemoteDirectory(t *testing.T) {
 		},
 	}
 	prog := startHeadlessProgram(t)
-	m := NewManager(stub, func() *tea.Program { return prog })
+	m := NewManager(stub, func() *tea.Program { return prog }, 5)
 
 	m.runDir(Job{
 		File:       model.FileInfo{Name: "photos", Type: model.FileTypeDir},
@@ -798,7 +799,7 @@ func TestRunDirAbortsOnARealMkdirError(t *testing.T) {
 		},
 	}
 	prog := startHeadlessProgram(t)
-	m := NewManager(stub, func() *tea.Program { return prog })
+	m := NewManager(stub, func() *tea.Program { return prog }, 5)
 
 	m.runDir(Job{
 		File:       model.FileInfo{Name: "photos", Type: model.FileTypeDir},
@@ -846,7 +847,7 @@ func TestARemoteDirectoryCannotWriteOutsideTheDownloadDirectory(t *testing.T) {
 		"/outside":       {{Name: "inside.txt", Type: model.FileTypeFile}},
 	}}
 	prog, msgs := startRecordingProgram(t)
-	m := NewManager(stub, func() *tea.Program { return prog })
+	m := NewManager(stub, func() *tea.Program { return prog }, 5)
 
 	m.runDirDownload(Job{
 		File:       model.FileInfo{Name: "photos", Type: model.FileTypeDir},
@@ -889,7 +890,7 @@ func TestARemoteDirectoryCannotWriteOutsideTheDownloadDirectory(t *testing.T) {
 func TestARemoteFileNamedAsAPathIsNotDownloaded(t *testing.T) {
 	stub := &dirClient{}
 	prog := startHeadlessProgram(t)
-	m := NewManager(stub, func() *tea.Program { return prog })
+	m := NewManager(stub, func() *tea.Program { return prog }, 5)
 
 	for _, name := range []string{"../escape", "a/b", "..", "."} {
 		m.run(Job{
@@ -915,5 +916,179 @@ func TestOrdinaryRemoteNamesAreStillAccepted(t *testing.T) {
 		if safeName(name) {
 			t.Errorf("%q was accepted", name)
 		}
+	}
+}
+
+// gateClient holds every transfer until release is closed or its context
+// ends, and keeps the largest number in flight at once and the order in which
+// it was asked for files.
+type gateClient struct {
+	dirClient
+	release chan struct{}
+	fail    map[string]error
+	boom    map[string]bool
+
+	mu        sync.Mutex
+	inflight  int
+	peak      int
+	requested []string
+}
+
+func (c *gateClient) transfer(ctx context.Context, name string) error {
+	c.mu.Lock()
+	c.inflight++
+	c.peak = max(c.peak, c.inflight)
+	c.requested = append(c.requested, name)
+	c.mu.Unlock()
+	defer func() {
+		c.mu.Lock()
+		c.inflight--
+		c.mu.Unlock()
+	}()
+
+	if c.boom[name] {
+		panic("the server hung up")
+	}
+	if err := c.fail[name]; err != nil {
+		return err
+	}
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-c.release:
+		return nil
+	}
+}
+
+func (c *gateClient) Upload(ctx context.Context, localPath, _ string, _ func(int64)) error {
+	return c.transfer(ctx, filepath.Base(localPath))
+}
+
+func (c *gateClient) Download(ctx context.Context, remotePath, _ string, _ func(int64)) error {
+	return c.transfer(ctx, path.Base(remotePath))
+}
+
+func (c *gateClient) state() (inflight, peak int, requested []string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.inflight, c.peak, append([]string(nil), c.requested...)
+}
+
+func until(t *testing.T, cond func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for !cond() {
+		if time.Now().After(deadline) {
+			t.Fatal("the condition never held")
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+func uploads(names ...string) []Job {
+	jobs := make([]Job, len(names))
+	for i, n := range names {
+		jobs[i] = Job{File: model.FileInfo{Name: n}, Direction: Upload}
+	}
+	return jobs
+}
+
+func TestOnlyTheLimitRunsAtOnce(t *testing.T) {
+	p, msgs := startRecordingProgram(t)
+	c := &gateClient{release: make(chan struct{})}
+	m := NewManager(c, func() *tea.Program { return p }, 2)
+
+	m.Enqueue(uploads("a", "b", "c", "d", "e"))
+	until(t, func() bool { in, _, _ := c.state(); return in == 2 })
+	time.Sleep(50 * time.Millisecond)
+	if _, peak, _ := c.state(); peak != 2 {
+		t.Fatalf("%d transfers at once, want 2", peak)
+	}
+
+	close(c.release)
+	for range 5 {
+		waitFor(t, msgs, isDone)
+	}
+	waitForIdle(t, m)
+	if _, peak, _ := c.state(); peak != 2 {
+		t.Fatalf("%d transfers at once, want 2", peak)
+	}
+}
+
+func TestQueuedJobsStartInTheOrderTheyWereEnqueued(t *testing.T) {
+	p, _ := startRecordingProgram(t)
+	c := &gateClient{release: make(chan struct{})}
+	close(c.release)
+	m := NewManager(c, func() *tea.Program { return p }, 1)
+
+	m.Enqueue(uploads("a", "b", "c", "d"))
+	waitForIdle(t, m)
+
+	if _, _, got := c.state(); !slices.Equal(got, []string{"a", "b", "c", "d"}) {
+		t.Fatalf("started in the order %v", got)
+	}
+}
+
+func TestADirectoryTakesOneSlot(t *testing.T) {
+	p, _ := startRecordingProgram(t)
+	c := &gateClient{release: make(chan struct{})}
+	c.tree = map[string][]model.FileInfo{"/r/d": {{Name: "x"}, {Name: "y"}, {Name: "z"}}}
+	m := NewManager(c, func() *tea.Program { return p }, 1)
+
+	m.Enqueue([]Job{
+		{File: model.FileInfo{Name: "d", Type: model.FileTypeDir}, RemotePath: "/r", LocalPath: t.TempDir(), Direction: Download},
+		{File: model.FileInfo{Name: "last"}, RemotePath: "/r", LocalPath: t.TempDir(), Direction: Download},
+	})
+	until(t, func() bool { _, _, got := c.state(); return len(got) == 1 })
+	time.Sleep(50 * time.Millisecond)
+	if _, _, got := c.state(); len(got) != 1 {
+		t.Fatalf("a second transfer started while the directory held the slot: %v", got)
+	}
+
+	close(c.release)
+	waitForIdle(t, m)
+	if _, _, got := c.state(); !slices.Equal(got, []string{"x", "y", "z", "last"}) {
+		t.Fatalf("started in the order %v", got)
+	}
+}
+
+func TestActiveCountsQueuedJobs(t *testing.T) {
+	p, _ := startRecordingProgram(t)
+	c := &gateClient{release: make(chan struct{})}
+	m := NewManager(c, func() *tea.Program { return p }, 1)
+
+	m.Enqueue(uploads("a", "b", "c"))
+	if n := m.Active(); n != 3 {
+		t.Fatalf("Active() = %d, want 3", n)
+	}
+	close(c.release)
+	waitForIdle(t, m)
+}
+
+func TestAPanickingJobFreesItsSlot(t *testing.T) {
+	p, msgs := startRecordingProgram(t)
+	c := &gateClient{release: make(chan struct{}), boom: map[string]bool{"a": true}}
+	close(c.release)
+	m := NewManager(c, func() *tea.Program { return p }, 1)
+
+	m.Enqueue(uploads("a", "b"))
+	waitFor(t, msgs, isDone)
+	waitForIdle(t, m)
+}
+
+func TestAFailingJobFreesItsSlot(t *testing.T) {
+	p, msgs := startRecordingProgram(t)
+	c := &gateClient{release: make(chan struct{}), fail: map[string]error{"a": errors.New("refused")}}
+	close(c.release)
+	m := NewManager(c, func() *tea.Program { return p }, 1)
+
+	m.Enqueue(uploads("a", "b"))
+	waitFor(t, msgs, isDone)
+	waitForIdle(t, m)
+}
+
+func TestALimitBelowOneRunsOneAtATime(t *testing.T) {
+	if n := NewManager(nil, func() *tea.Program { return nil }, 0).Limit(); n != 1 {
+		t.Fatalf("Limit() = %d, want 1", n)
 	}
 }
