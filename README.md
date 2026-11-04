@@ -207,6 +207,15 @@ favorite is still saved and the password is asked each time; the Log says so.
 If you are in the **local panel**, the file will be uploaded to the current remote path. If you are
 in the **remote panel**, it will be downloaded to the current local path.
 
+At most 5 transfers run at once; the rest wait their turn, in the order they were queued, and show
+as `queued` in the Processes panel. A folder counts as one transfer. To change the limit, set
+`max_transfers` in `config.toml` (at most 10; a value outside the range is corrected and the
+correction is written to the Log):
+
+```toml
+max_transfers = 3
+```
+
 A name the server sends that is not a single file name, such as `..` or one with a slash in it, is
 skipped and written to the Log, and the rest of the folder goes on. Control characters and
 bidirectional overrides in names, paths and messages are shown as `?`.

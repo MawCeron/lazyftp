@@ -360,6 +360,10 @@ an included file defines, so `aliases` reads those files again to enumerate them
   `~/.config` on Linux, `%AppData%` on Windows, `~/Library/Application Support` on macOS.
 - **Format:** TOML, hand-editable. A missing file is the first run and a malformed one yields
   the defaults plus an error for the Log; neither stops startup.
+- **`max_transfers` caps simultaneous transfers.** Default 5, at most 10. `Config.TransferLimit`
+  corrects a negative or oversized value and returns a note, which `App.WithConfig` writes to the
+  Log; zero is the default, since an integer cannot be told from a missing key. The same number
+  sizes the transfer queue and, for FTP, the connection pool (plus one, so browsing never waits).
 - **History is a separate file.** `history.toml` holds the last ten connections, rewritten after
   every successful connect; `config.toml` is the one people edit, and an app rewriting it that
   often would fight them. Both use the same `Config` type.
@@ -464,9 +468,9 @@ SFTP is binary and has no such problem.
 Defects that exist today, listed because building on top of one is expensive to undo. Each has an
 issue; when it is fixed, its entry here goes with it.
 
-**Transfers are unbounded and cannot be stopped.** `Manager.Enqueue` starts one goroutine per job
-with no concurrency limit and no way to cancel, so marking a hundred files opens a hundred
-transfers. ([#44](https://github.com/MawCeron/lazyftp/issues/44))
+**Transfers cannot be stopped from the interface.** `Manager.Cancel` stops a running or queued
+job, but nothing in the interface calls it yet: there is no key and no list of active jobs.
+([#44](https://github.com/MawCeron/lazyftp/issues/44))
 
 ## Running and testing it
 
