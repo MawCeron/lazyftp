@@ -1152,7 +1152,10 @@ func (a App) handleTransfer(msg TransferMsg) (App, tea.Cmd) {
 		}
 	}
 
-	a.manager.Enqueue(jobs)
+	_, rows := a.manager.Enqueue(jobs)
+	for _, row := range rows {
+		a.processes = a.processes.AddTransfer(row)
+	}
 	return a, nil
 }
 

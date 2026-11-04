@@ -17,6 +17,7 @@ import (
 	"github.com/MawCeron/lazyftp/internal/config"
 	"github.com/MawCeron/lazyftp/internal/model"
 	"github.com/MawCeron/lazyftp/internal/shared"
+	"github.com/MawCeron/lazyftp/internal/transfer"
 )
 
 // stubClient stands in for a server. Only Disconnect is observed: abandoning an
@@ -845,5 +846,24 @@ func TestAnOversizedTransferLimitIsLoggedOnce(t *testing.T) {
 	}
 	if n := logged(NewApp(nil, false, nil, "dev", false).WithConfig("", config.Config{}, nil)); n != 0 {
 		t.Errorf("%d lines about an unset limit, want none", n)
+	}
+}
+
+// Enqueue returns the queued rows instead of sending them, because it runs
+// inside Update; the application has to show them itself.
+func TestATransferShowsItsQueuedRowStraightAway(t *testing.T) {
+	stub := &stubClient{}
+	a := NewApp(nil, false, nil, "dev", false)
+	a.connected = true
+	a.client = stub
+	a.manager = transfer.NewManager(stub, func() *tea.Program { return headlessProgram(t) }, 5)
+
+	a, _ = a.handleDirectTransfer("Local", []model.FileInfo{{Name: "a.txt"}, {Name: "b.txt"}})
+
+	if n := len(a.processes.transfers); n != 2 {
+		t.Fatalf("%d rows in the Processes panel, want 2", n)
+	}
+	if got := a.processes.transfers[0].Status; got != shared.StatusQueued && got != shared.StatusInProgress {
+		t.Errorf("first row has status %v", got)
 	}
 }

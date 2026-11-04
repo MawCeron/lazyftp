@@ -95,14 +95,22 @@ func NewManager(c client.Client, p func() *tea.Program, limit int) *Manager {
 
 func (m *Manager) Limit() int { return m.limit }
 
-// Enqueue returns the ID of each job, in order, which Cancel takes.
-func (m *Manager) Enqueue(jobs []Job) []int64 {
+// Enqueue returns the ID of each job, in order, which Cancel takes, and the
+// queued row of each single-file job. The rows are returned, not sent, because
+// Enqueue runs inside Update and Program.Send would wait for the very loop that
+// is calling it. The caller shows them before returning to the loop, which
+// keeps them ahead of the first progress message of the job they belong to.
+func (m *Manager) Enqueue(jobs []Job) ([]int64, []shared.Transfer) {
 	ids := make([]int64, len(jobs))
+	var rows []shared.Transfer
 	for i, job := range jobs {
 		job.id, job.ctx = m.register()
 		ids[i] = job.id
 		m.active.Add(1)
-		job.row = m.queuedRow(job)
+		if row, ok := m.queuedRow(job); ok {
+			job.row = row.ID
+			rows = append(rows, row)
+		}
 
 		run := m.run
 		switch {
@@ -117,28 +125,23 @@ func (m *Manager) Enqueue(jobs []Job) []int64 {
 		m.mu.Unlock()
 	}
 	m.dispatch()
-	return ids
+	return ids, rows
 }
 
 // queuedRow gives a waiting file job its row up front, so it shows as queued
 // instead of being absent. A directory has no row of its own, and a download
 // whose name run will refuse never gets one.
-func (m *Manager) queuedRow(job Job) int64 {
-	p := m.program()
-	if p == nil || job.File.IsDir() || (job.Direction == Download && !safeName(job.File.Name)) {
-		return 0
+func (m *Manager) queuedRow(job Job) (shared.Transfer, bool) {
+	if m.program() == nil || job.File.IsDir() || (job.Direction == Download && !safeName(job.File.Name)) {
+		return shared.Transfer{}, false
 	}
-	id := transferSeq.Add(1)
-	p.Send(shared.TransferStartMsg{
-		Transfer: shared.Transfer{
-			ID:        id,
-			Filename:  job.File.Name,
-			Total:     job.File.Size,
-			Direction: job.direction(),
-			Status:    shared.StatusQueued,
-		},
-	})
-	return id
+	return shared.Transfer{
+		ID:        transferSeq.Add(1),
+		Filename:  job.File.Name,
+		Total:     job.File.Size,
+		Direction: job.direction(),
+		Status:    shared.StatusQueued,
+	}, true
 }
 
 // dispatch starts queued jobs, oldest first, while a slot is free.
@@ -203,6 +206,7 @@ func (m *Manager) Cancel(id int64) bool {
 }
 
 // dropQueued closes the books on a job that never ran: no guard will do it.
+// Cancel is called from Update, so the messages go out from another goroutine.
 func (m *Manager) dropQueued(job Job) {
 	m.active.Add(-1)
 
@@ -214,10 +218,12 @@ func (m *Manager) dropQueued(job Job) {
 	if job.File.IsDir() {
 		message = "Cancelled: " + job.File.Name
 	}
-	if job.row != 0 {
-		p.Send(shared.TransferCancelledMsg{ID: job.row, Filename: job.File.Name})
-	}
-	p.Send(shared.LogMsg{Message: message, Level: shared.LogInfo})
+	go func() {
+		if job.row != 0 {
+			p.Send(shared.TransferCancelledMsg{ID: job.row, Filename: job.File.Name})
+		}
+		p.Send(shared.LogMsg{Message: message, Level: shared.LogInfo})
+	}()
 }
 
 // forget releases the job's context once its transfer has returned.
