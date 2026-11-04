@@ -196,8 +196,12 @@ func waitForIdle(t *testing.T, m *Manager) {
 	}
 }
 
-func isStart(msg tea.Msg) bool     { _, ok := msg.(shared.TransferStartMsg); return ok }
-func isDone(msg tea.Msg) bool      { _, ok := msg.(shared.TransferDoneMsg); return ok }
+func isStart(msg tea.Msg) bool { _, ok := msg.(shared.TransferStartMsg); return ok }
+func isDone(msg tea.Msg) bool  { _, ok := msg.(shared.TransferDoneMsg); return ok }
+
+// isRunning is the first message of a file job that has left the queue: its
+// row was made at Enqueue, so Start no longer says the transfer began.
+func isRunning(msg tea.Msg) bool   { _, ok := msg.(shared.TransferProgressMsg); return ok }
 func isCancelled(msg tea.Msg) bool { _, ok := msg.(shared.TransferCancelledMsg); return ok }
 func endsRow(msg tea.Msg) bool {
 	_, failed := msg.(shared.TransferErrorMsg)
@@ -271,6 +275,7 @@ func TestCancellingAJobStopsItsTransfer(t *testing.T) {
 
 	id := m.Enqueue([]Job{{File: model.FileInfo{Name: "report.pdf"}, Direction: Upload}})[0]
 	started := waitFor(t, msgs, isStart).(shared.TransferStartMsg)
+	waitFor(t, msgs, isRunning)
 
 	if !m.Cancel(id) {
 		t.Fatal("Cancel did not find the running job")
@@ -295,8 +300,8 @@ func TestCancellingOneJobLeavesTheOthersRunning(t *testing.T) {
 		{File: model.FileInfo{Name: "first.bin"}, Direction: Upload},
 		{File: model.FileInfo{Name: "second.bin"}, Direction: Upload},
 	})
-	waitFor(t, msgs, isStart)
-	waitFor(t, msgs, isStart)
+	waitFor(t, msgs, isRunning)
+	waitFor(t, msgs, isRunning)
 
 	m.Cancel(ids[0])
 	waitFor(t, msgs, isCancelled)
@@ -367,7 +372,7 @@ func TestACancelledUploadDeletesTheRemotePartial(t *testing.T) {
 		RemotePath: "/incoming",
 		Direction:  Upload,
 	}})[0]
-	waitFor(t, msgs, isStart)
+	waitFor(t, msgs, isRunning)
 
 	m.Cancel(id)
 	waitFor(t, msgs, isCancelled)
@@ -598,7 +603,7 @@ func TestCancellingTheSameJobTwiceCancelsItOnce(t *testing.T) {
 	m := NewManager(&ctxClient{}, func() *tea.Program { return p }, 5)
 
 	id := m.Enqueue([]Job{{File: model.FileInfo{Name: "stuck.bin"}, Direction: Upload}})[0]
-	waitFor(t, msgs, isStart)
+	waitFor(t, msgs, isRunning)
 
 	first, second := m.Cancel(id), m.Cancel(id)
 	if !first || second {
@@ -1091,4 +1096,84 @@ func TestALimitBelowOneRunsOneAtATime(t *testing.T) {
 	if n := NewManager(nil, func() *tea.Program { return nil }, 0).Limit(); n != 1 {
 		t.Fatalf("Limit() = %d, want 1", n)
 	}
+}
+
+func TestAQueuedFileJobHasARowBeforeItStarts(t *testing.T) {
+	p, msgs := startRecordingProgram(t)
+	c := &gateClient{release: make(chan struct{})}
+	m := NewManager(c, func() *tea.Program { return p }, 1)
+
+	m.Enqueue(uploads("a", "b"))
+	first := waitFor(t, msgs, isStart).(shared.TransferStartMsg)
+	second := waitFor(t, msgs, isStart).(shared.TransferStartMsg)
+	for _, s := range []shared.TransferStartMsg{first, second} {
+		if s.Transfer.Status != shared.StatusQueued {
+			t.Errorf("%s starts as status %v, want queued", s.Transfer.Filename, s.Transfer.Status)
+		}
+	}
+
+	waitFor(t, msgs, func(msg tea.Msg) bool {
+		pr, ok := msg.(shared.TransferProgressMsg)
+		return ok && pr.ID == first.Transfer.ID
+	})
+	close(c.release)
+	waitForIdle(t, m)
+}
+
+func TestAQueuedJobKeepsItsRowWhenItStarts(t *testing.T) {
+	p, msgs := startRecordingProgram(t)
+	c := &gateClient{release: make(chan struct{})}
+	close(c.release)
+	m := NewManager(c, func() *tea.Program { return p }, 1)
+
+	m.Enqueue(uploads("a", "b"))
+	dones := 0
+	got := collectUntil(t, msgs, func(msg tea.Msg) bool {
+		if isDone(msg) {
+			dones++
+		}
+		return dones == 2
+	})
+
+	if n := count(got, isStart); n != 2 {
+		t.Fatalf("%d rows were started, want 2", n)
+	}
+	rows := map[int64]bool{}
+	for _, msg := range got {
+		if s, ok := msg.(shared.TransferStartMsg); ok {
+			rows[s.Transfer.ID] = true
+		}
+	}
+	for _, msg := range got {
+		if d, ok := msg.(shared.TransferDoneMsg); ok && !rows[d.ID] {
+			t.Errorf("row %d finished but was never started", d.ID)
+		}
+	}
+}
+
+func TestARowIsNotLeftQueuedWhenItsJobIsCancelledBeforeItStarts(t *testing.T) {
+	p, msgs := startRecordingProgram(t)
+	m := NewManager(&gateClient{}, func() *tea.Program { return p }, 1)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	m.run(Job{File: model.FileInfo{Name: "a"}, Direction: Upload, ctx: ctx, row: 77})
+
+	c := waitFor(t, msgs, isCancelled).(shared.TransferCancelledMsg)
+	if c.ID != 77 {
+		t.Fatalf("cancelled row %d, want 77", c.ID)
+	}
+}
+
+func TestAnUnsafeDownloadNameGetsNoRow(t *testing.T) {
+	p, msgs := startRecordingProgram(t)
+	m := NewManager(&gateClient{}, func() *tea.Program { return p }, 1)
+
+	m.Enqueue([]Job{{File: model.FileInfo{Name: "../x"}, LocalPath: t.TempDir(), RemotePath: "/", Direction: Download}})
+
+	got := collectUntil(t, msgs, isLogWithPrefix("Skipping"))
+	if n := count(got, isStart); n != 0 {
+		t.Fatalf("%d rows for a name that is never transferred", n)
+	}
+	waitForIdle(t, m)
 }

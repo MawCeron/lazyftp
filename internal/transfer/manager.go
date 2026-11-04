@@ -39,6 +39,17 @@ type Job struct {
 
 	id  int64
 	ctx context.Context
+
+	// row is the Processes row Enqueue gave a single-file job; 0 means run
+	// makes its own.
+	row int64
+}
+
+func (j Job) direction() shared.TransferDirection {
+	if j.Direction == Download {
+		return shared.DirectionDownload
+	}
+	return shared.DirectionUpload
 }
 
 // context is Background for a Job built by hand rather than through Enqueue.
@@ -90,6 +101,7 @@ func (m *Manager) Enqueue(jobs []Job) []int64 {
 		job.id, job.ctx = m.register()
 		ids[i] = job.id
 		m.active.Add(1)
+		job.row = m.queuedRow(job)
 
 		run := m.run
 		switch {
@@ -105,6 +117,27 @@ func (m *Manager) Enqueue(jobs []Job) []int64 {
 	}
 	m.dispatch()
 	return ids
+}
+
+// queuedRow gives a waiting file job its row up front, so it shows as queued
+// instead of being absent. A directory has no row of its own, and a download
+// whose name run will refuse never gets one.
+func (m *Manager) queuedRow(job Job) int64 {
+	p := m.program()
+	if p == nil || job.File.IsDir() || (job.Direction == Download && !safeName(job.File.Name)) {
+		return 0
+	}
+	id := transferSeq.Add(1)
+	p.Send(shared.TransferStartMsg{
+		Transfer: shared.Transfer{
+			ID:        id,
+			Filename:  job.File.Name,
+			Total:     job.File.Size,
+			Direction: job.direction(),
+			Status:    shared.StatusQueued,
+		},
+	})
+	return id
 }
 
 // dispatch starts queued jobs, oldest first, while a slot is free.
@@ -411,13 +444,19 @@ func (m *Manager) run(job Job) {
 		return
 	}
 	if job.context().Err() != nil {
+		if job.row != 0 {
+			p.Send(shared.TransferCancelledMsg{ID: job.row, Filename: filename})
+		}
 		p.Send(shared.LogMsg{
 			Message: fmt.Sprintf("Cancelled transfer: %s", filename),
 			Level:   shared.LogInfo,
 		})
 		return
 	}
-	id := transferSeq.Add(1)
+	id := job.row
+	if id == 0 {
+		id = transferSeq.Add(1)
+	}
 
 	// Only run knows the row's ID, and a row left at "in progress" stays so for
 	// the rest of the session. The panic goes on to guard, which logs it.
@@ -428,20 +467,19 @@ func (m *Manager) run(job Job) {
 		}
 	}()
 
-	direction := shared.DirectionUpload
-	if job.Direction == Download {
-		direction = shared.DirectionDownload
+	if job.row != 0 {
+		p.Send(shared.TransferProgressMsg{ID: id, Filename: filename})
+	} else {
+		p.Send(shared.TransferStartMsg{
+			Transfer: shared.Transfer{
+				ID:        id,
+				Filename:  filename,
+				Total:     job.File.Size,
+				Direction: job.direction(),
+				Status:    shared.StatusInProgress,
+			},
+		})
 	}
-
-	p.Send(shared.TransferStartMsg{
-		Transfer: shared.Transfer{
-			ID:        id,
-			Filename:  filename,
-			Total:     job.File.Size,
-			Direction: direction,
-			Status:    shared.StatusInProgress,
-		},
-	})
 
 	progress := func(current int64) {
 		p.Send(shared.TransferProgressMsg{
