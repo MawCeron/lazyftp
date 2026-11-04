@@ -31,6 +31,8 @@ type FTPClient struct {
 	logger io.Writer
 	tls    bool
 
+	maxConns int
+
 	// Tests point these at a stub server: 990 needs privileges to listen on,
 	// and the stub's certificate is in no system pool. A nil pool is the system's.
 	implicitPort int
@@ -47,9 +49,11 @@ func NewFTPSClient(logger io.Writer) *FTPClient {
 	return &FTPClient{logger: logger, tls: true, implicitPort: implicitFTPSPort}
 }
 
-func (c *FTPClient) Connect(host, user, pass string, port int) error {
-	c.host = fmt.Sprintf("%s:%d", host, port)
+// SetMaxConnections says how many transfers will run at once. The pool holds
+// one more, so listing a directory never waits for a transfer to end.
+func (c *FTPClient) SetMaxConnections(n int) { c.maxConns = n }
 
+func (c *FTPClient) dialConfig(user, pass, host string, implicit bool) goftp.Config {
 	config := goftp.Config{
 		User:     user,
 		Password: pass,
@@ -61,7 +65,10 @@ func (c *FTPClient) Connect(host, user, pass string, port int) error {
 		IgnorePASVHost: true,
 	}
 
-	implicit := c.tls && port == c.implicitPort
+	if c.maxConns > 0 {
+		config.ConnectionsPerHost = c.maxConns + 1
+	}
+
 	if c.tls {
 		// Certificates are verified; a self-signed one fails here. goftp hands
 		// this config to every data connection too, and the cache lets them
@@ -76,8 +83,14 @@ func (c *FTPClient) Connect(host, user, pass string, port int) error {
 			config.TLSMode = goftp.TLSImplicit
 		}
 	}
+	return config
+}
 
-	conn, err := goftp.DialConfig(config, c.host)
+func (c *FTPClient) Connect(host, user, pass string, port int) error {
+	c.host = fmt.Sprintf("%s:%d", host, port)
+
+	implicit := c.tls && port == c.implicitPort
+	conn, err := goftp.DialConfig(c.dialConfig(user, pass, host, implicit), c.host)
 	if err != nil {
 		return fmt.Errorf("unable to connect to %s: %w", c.host, err)
 	}

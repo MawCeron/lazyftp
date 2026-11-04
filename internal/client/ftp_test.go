@@ -24,3 +24,27 @@ func TestParseDOSListEntry(t *testing.T) {
 		t.Error("expected a Unix-style LIST line not to match the DOS parser")
 	}
 }
+
+func TestTheFTPPoolHoldsOneConnectionBeyondTheTransferLimit(t *testing.T) {
+	c := &FTPClient{}
+	if n := c.dialConfig("ana", "pw", "example.org", false).ConnectionsPerHost; n != 0 {
+		t.Errorf("an unset limit gave %d connections, want goftp's default (0)", n)
+	}
+
+	c.SetMaxConnections(5)
+	if n := c.dialConfig("ana", "pw", "example.org", false).ConnectionsPerHost; n != 6 {
+		t.Errorf("a limit of 5 gave %d connections, want 6", n)
+	}
+}
+
+func TestTheDialConfigStillIgnoresThePASVHostAndVerifiesTLS(t *testing.T) {
+	plain := (&FTPClient{}).dialConfig("ana", "pw", "example.org", false)
+	if !plain.IgnorePASVHost || plain.TLSConfig != nil {
+		t.Errorf("plain FTP: IgnorePASVHost %v, TLSConfig %v", plain.IgnorePASVHost, plain.TLSConfig)
+	}
+
+	secure := (&FTPClient{tls: true}).dialConfig("ana", "pw", "example.org", false)
+	if !secure.IgnorePASVHost || secure.TLSConfig == nil || secure.TLSConfig.ServerName != "example.org" || secure.TLSConfig.InsecureSkipVerify {
+		t.Errorf("FTPS: %+v", secure)
+	}
+}
