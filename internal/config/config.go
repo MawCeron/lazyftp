@@ -2,6 +2,7 @@ package config
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -26,6 +27,29 @@ type Config struct {
 	// Theme names a file in the themes directory, without the .toml.
 	Theme       string       `toml:"theme,omitempty"`
 	Connections []Connection `toml:"connections"`
+
+	// MaxTransfers caps simultaneous transfers; see TransferLimit. Zero cannot
+	// be told from absent, so it means the default.
+	MaxTransfers int `toml:"max_transfers,omitzero"`
+}
+
+const (
+	DefaultTransferLimit = 5
+	MaxTransferLimit     = 10
+)
+
+// TransferLimit is the cap to use. A negative or oversized value is corrected,
+// and note says so for the caller to log; it is empty when nothing was changed.
+func (c Config) TransferLimit() (limit int, note string) {
+	switch {
+	case c.MaxTransfers == 0:
+		return DefaultTransferLimit, ""
+	case c.MaxTransfers < 0:
+		return DefaultTransferLimit, fmt.Sprintf("max_transfers = %d is negative; using %d", c.MaxTransfers, DefaultTransferLimit)
+	case c.MaxTransfers > MaxTransferLimit:
+		return MaxTransferLimit, fmt.Sprintf("max_transfers = %d is above %d; using %d", c.MaxTransfers, MaxTransferLimit, MaxTransferLimit)
+	}
+	return c.MaxTransfers, ""
 }
 
 // Path is os.UserConfigDir per platform: $XDG_CONFIG_HOME or ~/.config on

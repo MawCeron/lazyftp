@@ -157,3 +157,43 @@ func TestAnUnknownThemeNamesWhatIsBuiltIn(t *testing.T) {
 		t.Fatalf("%v", err)
 	}
 }
+
+func TestTheTransferLimitDefaultsToFiveWhenAbsent(t *testing.T) {
+	if n, note := (Config{}).TransferLimit(); n != 5 || note != "" {
+		t.Fatalf("%d, %q", n, note)
+	}
+}
+
+func TestTheTransferLimitIsKeptWhenValid(t *testing.T) {
+	for _, want := range []int{3, 10} {
+		if n, note := (Config{MaxTransfers: want}).TransferLimit(); n != want || note != "" {
+			t.Fatalf("%d: got %d, %q", want, n, note)
+		}
+	}
+}
+
+func TestTheTransferLimitFallsBackToFiveWhenNegative(t *testing.T) {
+	n, note := Config{MaxTransfers: -2}.TransferLimit()
+	if n != 5 || !strings.Contains(note, "-2") {
+		t.Fatalf("%d, %q", n, note)
+	}
+}
+
+func TestTheTransferLimitIsCappedAtTen(t *testing.T) {
+	n, note := Config{MaxTransfers: 40}.TransferLimit()
+	if n != 10 || !strings.Contains(note, "40") {
+		t.Fatalf("%d, %q", n, note)
+	}
+}
+
+func TestTheTransferLimitRoundTripsAndIsOmittedWhenUnset(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "config.toml")
+	Save(p, Config{MaxTransfers: 3})
+	if c, err := Load(p); err != nil || c.MaxTransfers != 3 {
+		t.Fatalf("%+v, %v", c, err)
+	}
+	Save(p, Config{})
+	if raw, _ := os.ReadFile(p); strings.Contains(string(raw), "max_transfers") {
+		t.Fatalf("an unset limit was written:\n%s", raw)
+	}
+}
