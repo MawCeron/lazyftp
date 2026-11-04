@@ -76,3 +76,25 @@ func TestACancelledTransferRefreshesBothPanels(t *testing.T) {
 		t.Errorf("reload produced %T, want a batch of the local and the remote listing", msg)
 	}
 }
+
+func TestAQueuedTransferBecomesInProgressOnItsFirstProgress(t *testing.T) {
+	p := NewProcessesPanel()
+	p, _ = p.Update(shared.TransferStartMsg{Transfer: shared.Transfer{ID: 1, Filename: "big.iso", Total: 100, Status: shared.StatusQueued}})
+
+	p, _ = p.Update(shared.TransferProgressMsg{ID: 1, Filename: "big.iso", Current: 0})
+
+	if got := p.transfers[0].Status; got != shared.StatusInProgress {
+		t.Fatalf("status = %v, want StatusInProgress", got)
+	}
+}
+
+func TestAQueuedTransferIsShownAsQueued(t *testing.T) {
+	row := renderTransfer(shared.Transfer{ID: 1, Filename: "big.iso", Total: 100, Status: shared.StatusQueued}, 60)
+
+	if !strings.Contains(row, "queued") {
+		t.Errorf("a queued transfer does not say so: %q", row)
+	}
+	if strings.Contains(row, "cancelled") || strings.Contains(row, iconError()) || strings.Contains(row, "0%") {
+		t.Errorf("a queued transfer looks like something else: %q", row)
+	}
+}

@@ -29,6 +29,9 @@ func (p ProcessesPanel) UpdateTransfer(id int64, current int64) ProcessesPanel {
 	for i, t := range p.transfers {
 		if t.ID == id {
 			p.transfers[i].Current = current
+			if t.Status == shared.StatusQueued {
+				p.transfers[i].Status = shared.StatusInProgress
+			}
 			if current >= t.Total && t.Total > 0 {
 				p.transfers[i].Status = shared.StatusDone
 			}
@@ -180,6 +183,9 @@ func renderTransfer(t shared.Transfer, width int) string {
 		bar = lipgloss.NewStyle().Foreground(colorError).Render(bar)
 	case shared.StatusCancelled:
 		suffix = " cancelled"
+		bar = lipgloss.NewStyle().Foreground(colorMuted).Render(bar)
+	case shared.StatusQueued:
+		suffix = " queued"
 		bar = lipgloss.NewStyle().Foreground(colorMuted).Render(bar)
 	}
 

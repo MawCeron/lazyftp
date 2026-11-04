@@ -14,6 +14,7 @@ const (
 	StatusDone
 	StatusError
 	StatusCancelled
+	StatusQueued
 )
 
 type Transfer struct {
