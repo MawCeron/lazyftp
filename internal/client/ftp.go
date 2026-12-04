@@ -3,6 +3,7 @@ package client
 import (
 	"bufio"
 	"crypto/tls"
+	"crypto/x509"
 	"fmt"
 	"io"
 	"os"
@@ -18,11 +19,20 @@ import (
 	"github.com/MawCeron/lazyftp/internal/shared"
 )
 
+// implicitFTPSPort is where FTPS starts TLS as the connection opens, before
+// the greeting, instead of upgrading a plaintext one with AUTH TLS.
+const implicitFTPSPort = 990
+
 type FTPClient struct {
 	conn   *goftp.Client
 	host   string
 	logger io.Writer
 	tls    bool
+
+	// Tests point these at a stub server: 990 needs privileges to listen on,
+	// and the stub's certificate is in no system pool. A nil pool is the system's.
+	implicitPort int
+	roots        *x509.CertPool
 }
 
 // A nil logger disables logging.
@@ -30,9 +40,9 @@ func NewFTPClient(logger io.Writer) *FTPClient {
 	return &FTPClient{logger: logger}
 }
 
-// Explicit TLS only; implicit FTPS is not offered.
+// Implicit TLS on port 990, explicit TLS on any other.
 func NewFTPSClient(logger io.Writer) *FTPClient {
-	return &FTPClient{logger: logger, tls: true}
+	return &FTPClient{logger: logger, tls: true, implicitPort: implicitFTPSPort}
 }
 
 func (c *FTPClient) Connect(host, user, pass string, port int) error {
@@ -49,9 +59,13 @@ func (c *FTPClient) Connect(host, user, pass string, port int) error {
 		IgnorePASVHost: true,
 	}
 
+	implicit := c.tls && port == c.implicitPort
 	if c.tls {
 		// Certificates are verified; a self-signed one fails here.
-		config.TLSConfig = &tls.Config{ServerName: host}
+		config.TLSConfig = &tls.Config{ServerName: host, RootCAs: c.roots}
+		if implicit {
+			config.TLSMode = goftp.TLSImplicit
+		}
 	}
 
 	conn, err := goftp.DialConfig(config, c.host)
@@ -62,6 +76,9 @@ func (c *FTPClient) Connect(host, user, pass string, port int) error {
 	// DialConfig only builds a pool; nothing has reached the server yet.
 	if _, err := conn.Getwd(); err != nil {
 		conn.Close()
+		if implicit {
+			return fmt.Errorf("unable to connect to %s over implicit FTPS: %w", c.host, err)
+		}
 		if c.tls {
 			// A server without TLS refuses AUTH TLS with the same 530 it gives
 			// a bad login, so the two cannot be told apart here.
