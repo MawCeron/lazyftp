@@ -191,7 +191,9 @@ through a
 `func(int64)` callback that fires as bytes move.
 
 Two types implement it. `FTPClient` speaks FTP and FTPS, which are the same protocol with TLS
-negotiated on top, so one type covers both with a `tls` field deciding whether to negotiate.
+negotiated on top, so one type covers both with a `tls` field deciding whether to negotiate. The
+port decides how: on 990 TLS starts with the connection (implicit FTPS), on any other port it is
+asked for with `AUTH TLS` (explicit FTPS).
 `SFTPClient` speaks SFTP, which is not FTP at all: it is a subsystem running over an SSH
 connection, and it needs two libraries stacked to get there.
 
