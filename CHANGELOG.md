@@ -7,6 +7,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- FTPS on port 990 now uses implicit TLS, which is what servers on that port speak. Port 990 was
+  already taken to mean FTPS, but the client connected in plaintext and sent `AUTH TLS`, so an
+  implicit server saw no TLS handshake and the connection failed or waited until it timed out.
+  TLS now starts as soon as the connection opens on 990, with the certificate verified as before;
+  on any other port FTPS stays explicit. ([#108](https://github.com/MawCeron/lazyftp/issues/108))
+
 ## [0.4.3] - 2026-11-04
 
 Hardening on top of v0.4.2. A server can no longer use the Unicode text-direction controls to

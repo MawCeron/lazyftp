@@ -2,6 +2,7 @@ package client
 
 import (
 	"bufio"
+	"crypto/tls"
 	"fmt"
 	"io"
 	"net"
@@ -26,6 +27,9 @@ type fakeFTP struct {
 	// EPSV is refused then, so that PASV is what the client uses.
 	announce string
 
+	// tls, when set, is what data connections are wrapped in, as PROT P asks.
+	tls *tls.Config
+
 	mu      sync.Mutex
 	lines   []string
 	dataVia string
@@ -37,7 +41,23 @@ func startFakeFTP(t *testing.T) *fakeFTP {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &fakeFTP{ln: ln}
+	return serveFakeFTP(t, ln, nil)
+}
+
+// startImplicitFTPS serves the same fake behind TLS from the first byte, as an
+// implicit FTPS server does: a client that speaks plaintext first never gets a
+// greeting.
+func startImplicitFTPS(t *testing.T, config *tls.Config) *fakeFTP {
+	t.Helper()
+	ln, err := tls.Listen("tcp", "127.0.0.1:0", config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return serveFakeFTP(t, ln, config)
+}
+
+func serveFakeFTP(t *testing.T, ln net.Listener, config *tls.Config) *fakeFTP {
+	s := &fakeFTP{ln: ln, tls: config}
 	t.Cleanup(func() { ln.Close() })
 	go func() {
 		for {
@@ -124,7 +144,7 @@ func (s *fakeFTP) serve(c net.Conn) {
 			reply("230 logged in")
 		case "PWD":
 			reply(`257 "/" is the current directory`)
-		case "TYPE", "OPTS", "NOOP":
+		case "TYPE", "OPTS", "NOOP", "PBSZ", "PROT":
 			reply("200 ok")
 		case "MKD":
 			reply(`257 "created"`)
@@ -193,6 +213,9 @@ func (s *fakeFTP) serve(c net.Conn) {
 			case <-time.After(2 * time.Second):
 				reply("425 no data connection")
 				continue
+			}
+			if s.tls != nil {
+				dc = tls.Server(dc, s.tls)
 			}
 			switch strings.ToUpper(verb) {
 			case "STOR":
