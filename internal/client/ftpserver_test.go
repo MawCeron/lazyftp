@@ -35,6 +35,9 @@ type fakeFTP struct {
 	// connection's TLS session, as vsftpd does by default.
 	reuse bool
 
+	// refuseLogin answers PASS with 530, as a wrong password gets.
+	refuseLogin bool
+
 	mu      sync.Mutex
 	lines   []string
 	dataVia string
@@ -53,6 +56,18 @@ func startFakeFTP(t *testing.T) *fakeFTP {
 func startExplicitFTPS(t *testing.T, config *tls.Config) *fakeFTP {
 	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return serveFakeFTP(t, ln, config)
+}
+
+// startImplicitFTPS serves the same fake behind TLS from the first byte, as an
+// implicit FTPS server does: a client that speaks plaintext first never gets a
+// greeting.
+func startImplicitFTPS(t *testing.T, config *tls.Config) *fakeFTP {
+	t.Helper()
+	ln, err := tls.Listen("tcp", "127.0.0.1:0", config)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,6 +167,10 @@ func (s *fakeFTP) serve(c net.Conn) {
 		case "USER":
 			reply("331 password please")
 		case "PASS":
+			if s.refuseLogin {
+				reply("530 login incorrect")
+				continue
+			}
 			reply("230 logged in")
 		case "PWD":
 			reply(`257 "/" is the current directory`)
