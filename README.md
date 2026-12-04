@@ -152,6 +152,10 @@ for one server is never sent to another.
 
 FTPS certificates are verified, so a server with a self-signed certificate is refused.
 
+FTPS on port `990` is implicit: TLS starts as soon as the connection opens, as servers on that port
+expect. On any other port, `21` included, lazyftp connects in plaintext and asks for TLS with
+`AUTH TLS` (explicit FTPS).
+
 ### Plain FTP
 
 Plain FTP sends the user name, the password and every file unencrypted, so anyone on the network

@@ -13,6 +13,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   a new session, which vsftpd (by default) and FileZilla Server refuse, so login worked but every
   listing and transfer failed with `522 session reuse required`.
   ([#131](https://github.com/MawCeron/lazyftp/issues/131))
+- FTPS on port 990 now uses implicit TLS, which is what servers on that port speak. Port 990 was
+  already taken to mean FTPS, but the client connected in plaintext and sent `AUTH TLS`, so an
+  implicit server saw no TLS handshake and the connection failed or waited until it timed out.
+  TLS now starts as soon as the connection opens on 990, with the certificate verified as before;
+  on any other port FTPS stays explicit. ([#108](https://github.com/MawCeron/lazyftp/issues/108))
 
 ## [0.4.3] - 2026-11-04
 
