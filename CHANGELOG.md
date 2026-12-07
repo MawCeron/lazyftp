@@ -7,6 +7,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- FTPS data connections now resume the control connection's TLS session. Each one used to start
+  a new session, which vsftpd (by default) and FileZilla Server refuse, so login worked but every
+  listing and transfer failed with `522 session reuse required`.
+  ([#131](https://github.com/MawCeron/lazyftp/issues/131))
+
 ## [0.4.3] - 2026-11-04
 
 Hardening on top of v0.4.2. A server can no longer use the Unicode text-direction controls to
