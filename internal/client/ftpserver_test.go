@@ -2,6 +2,7 @@ package client
 
 import (
 	"bufio"
+	"crypto/tls"
 	"fmt"
 	"io"
 	"net"
@@ -26,6 +27,14 @@ type fakeFTP struct {
 	// EPSV is refused then, so that PASV is what the client uses.
 	announce string
 
+	// tls, when set, is offered by AUTH TLS and wraps data connections, as
+	// PROT P asks.
+	tls *tls.Config
+
+	// reuse refuses a data connection that does not resume the control
+	// connection's TLS session, as vsftpd does by default.
+	reuse bool
+
 	mu      sync.Mutex
 	lines   []string
 	dataVia string
@@ -37,7 +46,21 @@ func startFakeFTP(t *testing.T) *fakeFTP {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &fakeFTP{ln: ln}
+	return serveFakeFTP(t, ln, nil)
+}
+
+// startExplicitFTPS serves the same fake, which upgrades to TLS on AUTH TLS.
+func startExplicitFTPS(t *testing.T, config *tls.Config) *fakeFTP {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return serveFakeFTP(t, ln, config)
+}
+
+func serveFakeFTP(t *testing.T, ln net.Listener, config *tls.Config) *fakeFTP {
+	s := &fakeFTP{ln: ln, tls: config}
 	t.Cleanup(func() { ln.Close() })
 	go func() {
 		for {
@@ -118,13 +141,21 @@ func (s *fakeFTP) serve(c net.Conn) {
 		s.record(line)
 		verb, _, _ := strings.Cut(line, " ")
 		switch strings.ToUpper(verb) {
+		case "AUTH":
+			if s.tls == nil {
+				reply("502 not implemented")
+				continue
+			}
+			reply("234 proceed with TLS")
+			c = tls.Server(c, s.tls)
+			r = bufio.NewReader(c)
 		case "USER":
 			reply("331 password please")
 		case "PASS":
 			reply("230 logged in")
 		case "PWD":
 			reply(`257 "/" is the current directory`)
-		case "TYPE", "OPTS", "NOOP":
+		case "TYPE", "OPTS", "NOOP", "PBSZ", "PROT":
 			reply("200 ok")
 		case "MKD":
 			reply(`257 "created"`)
@@ -193,6 +224,15 @@ func (s *fakeFTP) serve(c net.Conn) {
 			case <-time.After(2 * time.Second):
 				reply("425 no data connection")
 				continue
+			}
+			if s.tls != nil {
+				tc := tls.Server(dc, s.tls)
+				if s.reuse && (tc.Handshake() != nil || !tc.ConnectionState().DidResume) {
+					tc.Close()
+					reply("522 SSL connection failed: session reuse required")
+					continue
+				}
+				dc = tc
 			}
 			switch strings.ToUpper(verb) {
 			case "STOR":
