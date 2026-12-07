@@ -55,8 +55,15 @@ func (c *FTPClient) Connect(host, user, pass string, port int) error {
 	}
 
 	if c.tls {
-		// Certificates are verified; a self-signed one fails here.
-		config.TLSConfig = &tls.Config{ServerName: host, RootCAs: c.roots}
+		// Certificates are verified; a self-signed one fails here. goftp hands
+		// this config to every data connection too, and the cache lets them
+		// resume the control connection's session, which vsftpd and FileZilla
+		// Server require.
+		config.TLSConfig = &tls.Config{
+			ServerName:         host,
+			RootCAs:            c.roots,
+			ClientSessionCache: tls.NewLRUClientSessionCache(0),
+		}
 	}
 
 	conn, err := goftp.DialConfig(config, c.host)
