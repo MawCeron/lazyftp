@@ -3,6 +3,7 @@ package client
 import (
 	"bufio"
 	"crypto/tls"
+	"crypto/x509"
 	"fmt"
 	"io"
 	"os"
@@ -23,6 +24,10 @@ type FTPClient struct {
 	host   string
 	logger io.Writer
 	tls    bool
+
+	// Tests point this at a stub's certificate, which is in no system pool.
+	// A nil pool is the system's.
+	roots *x509.CertPool
 }
 
 // A nil logger disables logging.
@@ -51,7 +56,7 @@ func (c *FTPClient) Connect(host, user, pass string, port int) error {
 
 	if c.tls {
 		// Certificates are verified; a self-signed one fails here.
-		config.TLSConfig = &tls.Config{ServerName: host}
+		config.TLSConfig = &tls.Config{ServerName: host, RootCAs: c.roots}
 	}
 
 	conn, err := goftp.DialConfig(config, c.host)
