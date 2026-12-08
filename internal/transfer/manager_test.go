@@ -1305,3 +1305,83 @@ func TestEnqueueAndCancelDoNotWaitForTheLoopThatCallsThem(t *testing.T) {
 	close(c.release)
 	waitForIdle(t, m)
 }
+
+func jobNames(jobs []ActiveJob) []string {
+	names := make([]string, len(jobs))
+	for i, j := range jobs {
+		names[i] = j.Name
+	}
+	return names
+}
+
+func TestJobsListsEnqueuedJobsInOrder(t *testing.T) {
+	p, _ := startRecordingProgram(t)
+	c := &gateClient{release: make(chan struct{})}
+	m := NewManager(c, func() *tea.Program { return p }, 5)
+
+	ids := enqueue(m, []Job{
+		{File: model.FileInfo{Name: "a"}, Direction: Upload},
+		{File: model.FileInfo{Name: "d", Type: model.FileTypeDir}, RemotePath: "/r", LocalPath: t.TempDir(), Direction: Download},
+		{File: model.FileInfo{Name: "b"}, Direction: Upload},
+	})
+	t.Cleanup(func() { close(c.release); waitForIdle(t, m) })
+
+	got := m.Jobs()
+	if !slices.Equal(jobNames(got), []string{"a", "d", "b"}) {
+		t.Fatalf("Jobs() = %v, want a, d, b", jobNames(got))
+	}
+	for i, j := range got {
+		if j.ID != ids[i] {
+			t.Errorf("job %q has ID %d, want %d", j.Name, j.ID, ids[i])
+		}
+	}
+	if !got[1].Dir || got[1].Direction != Download || got[0].Dir || got[0].Direction != Upload {
+		t.Errorf("kinds and directions = %+v", got)
+	}
+}
+
+func TestJobsMarksTheJobsBeyondTheLimitAsQueued(t *testing.T) {
+	p, _ := startRecordingProgram(t)
+	c := &gateClient{release: make(chan struct{})}
+	m := NewManager(c, func() *tea.Program { return p }, 1)
+
+	enqueue(m, uploads("a", "b", "c"))
+	t.Cleanup(func() { close(c.release); waitForIdle(t, m) })
+
+	var queued []bool
+	for _, j := range m.Jobs() {
+		queued = append(queued, j.Queued)
+	}
+	if !slices.Equal(queued, []bool{false, true, true}) {
+		t.Fatalf("queued = %v, want only the jobs past the limit", queued)
+	}
+}
+
+func TestAJobLeavesTheListWhenItFinishes(t *testing.T) {
+	p, _ := startRecordingProgram(t)
+	c := &gateClient{release: make(chan struct{})}
+	close(c.release)
+	m := NewManager(c, func() *tea.Program { return p }, 5)
+
+	enqueue(m, uploads("a", "b"))
+	waitForIdle(t, m)
+
+	if got := m.Jobs(); len(got) != 0 {
+		t.Fatalf("Jobs() = %v after every job finished", jobNames(got))
+	}
+}
+
+func TestACancelledJobLeavesTheList(t *testing.T) {
+	p, _ := startRecordingProgram(t)
+	c := &gateClient{release: make(chan struct{})}
+	m := NewManager(c, func() *tea.Program { return p }, 1)
+
+	ids := enqueue(m, uploads("running", "waiting", "kept"))
+	t.Cleanup(func() { close(c.release); waitForIdle(t, m) })
+	m.Cancel(ids[0])
+	m.Cancel(ids[1])
+
+	if got := jobNames(m.Jobs()); !slices.Equal(got, []string{"kept"}) {
+		t.Fatalf("Jobs() = %v, want only kept", got)
+	}
+}

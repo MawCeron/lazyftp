@@ -1,6 +1,7 @@
 package transfer
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"os"
@@ -67,10 +68,25 @@ type Manager struct {
 	active  atomic.Int32
 
 	mu      sync.Mutex
-	jobs    map[int64]context.CancelFunc
+	jobs    map[int64]liveJob
 	limit   int
 	running int
 	queue   []queued
+}
+
+// liveJob is a job that has been enqueued and has not ended yet.
+type liveJob struct {
+	cancel context.CancelFunc
+	info   ActiveJob
+}
+
+// ActiveJob describes a job that is running or waiting for a slot.
+type ActiveJob struct {
+	ID        int64
+	Name      string
+	Dir       bool
+	Direction Direction
+	Queued    bool
 }
 
 // queued is a job waiting for a free slot, with the function that runs it.
@@ -104,7 +120,7 @@ func (m *Manager) Enqueue(jobs []Job) ([]int64, []shared.Transfer) {
 	ids := make([]int64, len(jobs))
 	var rows []shared.Transfer
 	for i, job := range jobs {
-		job.id, job.ctx = m.register()
+		job.id, job.ctx = m.register(job)
 		ids[i] = job.id
 		m.active.Add(1)
 		if row, ok := m.queuedRow(job); ok {
@@ -164,16 +180,21 @@ func (m *Manager) release() {
 	m.dispatch()
 }
 
-func (m *Manager) register() (int64, context.Context) {
+func (m *Manager) register(job Job) (int64, context.Context) {
 	ctx, cancel := context.WithCancel(context.Background())
 	id := jobSeq.Add(1)
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.jobs == nil {
-		m.jobs = map[int64]context.CancelFunc{}
+		m.jobs = map[int64]liveJob{}
 	}
-	m.jobs[id] = cancel
+	m.jobs[id] = liveJob{cancel, ActiveJob{
+		ID:        id,
+		Name:      job.File.Name,
+		Dir:       job.File.IsDir(),
+		Direction: job.Direction,
+	}}
 	return id, ctx
 }
 
@@ -184,7 +205,7 @@ func (m *Manager) register() (int64, context.Context) {
 // either started or removed, never both.
 func (m *Manager) Cancel(id int64) bool {
 	m.mu.Lock()
-	cancel, ok := m.jobs[id]
+	live, ok := m.jobs[id]
 	delete(m.jobs, id)
 	var waiting *Job
 	for i, q := range m.queue {
@@ -197,12 +218,31 @@ func (m *Manager) Cancel(id int64) bool {
 	m.mu.Unlock()
 
 	if ok {
-		cancel()
+		live.cancel()
 	}
 	if waiting != nil {
 		m.dropQueued(*waiting)
 	}
 	return ok
+}
+
+// Jobs lists the jobs that are running or waiting, in the order they were
+// enqueued.
+func (m *Manager) Jobs() []ActiveJob {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	waiting := map[int64]bool{}
+	for _, q := range m.queue {
+		waiting[q.job.id] = true
+	}
+	jobs := make([]ActiveJob, 0, len(m.jobs))
+	for id, live := range m.jobs {
+		live.info.Queued = waiting[id]
+		jobs = append(jobs, live.info)
+	}
+	slices.SortFunc(jobs, func(a, b ActiveJob) int { return cmp.Compare(a.ID, b.ID) })
+	return jobs
 }
 
 // dropQueued closes the books on a job that never ran: no guard will do it.
@@ -229,12 +269,12 @@ func (m *Manager) dropQueued(job Job) {
 // forget releases the job's context once its transfer has returned.
 func (m *Manager) forget(id int64) {
 	m.mu.Lock()
-	cancel := m.jobs[id]
+	live, ok := m.jobs[id]
 	delete(m.jobs, id)
 	m.mu.Unlock()
 
-	if cancel != nil {
-		cancel()
+	if ok {
+		live.cancel()
 	}
 }
 
