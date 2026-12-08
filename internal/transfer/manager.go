@@ -39,6 +39,9 @@ type Job struct {
 	RemotePath string
 	Direction  Direction
 
+	// DestName is the name at the destination; empty means File.Name.
+	DestName string
+
 	id  int64
 	ctx context.Context
 
@@ -324,7 +327,7 @@ func (m *Manager) runDir(job Job) {
 	}
 
 	localDirPath := filepath.Join(job.LocalPath, job.File.Name)
-	remoteDirPath := path.Join(job.RemotePath, job.File.Name)
+	remoteDirPath := path.Join(job.RemotePath, job.destName())
 
 	// A single file upload overwrites an existing remote file; re-uploading a
 	// directory must merge into an existing one the same way instead of
@@ -425,7 +428,7 @@ func (m *Manager) runDirDownload(job Job) {
 		return
 	}
 
-	localDirPath := filepath.Join(job.LocalPath, job.File.Name)
+	localDirPath := filepath.Join(job.LocalPath, job.destName())
 	remoteDirPath := path.Join(job.RemotePath, job.File.Name)
 
 	if err := os.MkdirAll(localDirPath, 0o755); err != nil {
@@ -497,16 +500,16 @@ func (m *Manager) discardPartial(p *tea.Program, job Job) {
 	var err error
 	switch job.Direction {
 	case Upload:
-		err = m.client.Delete(path.Join(job.RemotePath, job.File.Name), false)
+		err = m.client.Delete(job.destPath(), false)
 	case Download:
-		err = os.Remove(filepath.Join(job.LocalPath, job.File.Name))
+		err = os.Remove(job.destPath())
 		if os.IsNotExist(err) {
 			err = nil
 		}
 	}
 	if err != nil {
 		p.Send(shared.LogMsg{
-			Message: fmt.Sprintf("Could not remove the partial file %s: %v", job.File.Name, err),
+			Message: fmt.Sprintf("Could not remove the partial file %s: %v", job.destName(), err),
 			Level:   shared.LogError,
 		})
 	}
@@ -571,9 +574,9 @@ func (m *Manager) run(job Job) {
 	var err error
 	switch job.Direction {
 	case Upload:
-		err = m.client.Upload(job.context(), filepath.Join(job.LocalPath, filename), path.Join(job.RemotePath, filename), progress)
+		err = m.client.Upload(job.context(), filepath.Join(job.LocalPath, filename), job.destPath(), progress)
 	case Download:
-		err = m.client.Download(job.context(), path.Join(job.RemotePath, filename), filepath.Join(job.LocalPath, filename), progress)
+		err = m.client.Download(job.context(), path.Join(job.RemotePath, filename), job.destPath(), progress)
 	}
 
 	if err != nil {
