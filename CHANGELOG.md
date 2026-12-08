@@ -7,6 +7,20 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Transfers can be cancelled. `c` opens a list of the transfers running or queued; `Enter` picks
+  one and a second `Enter` cancels it. A cancelled folder stops at its next file, and the partial
+  file a cancellation leaves is deleted. ([#44](https://github.com/MawCeron/lazyftp/issues/44))
+- At most 5 transfers run at once and the rest wait, shown as `queued` in the Processes panel. A
+  folder counts as one. The limit is `max_transfers` in `config.toml`, up to 10.
+  ([#44](https://github.com/MawCeron/lazyftp/issues/44))
+
+### Fixed
+
+- A transfer that crashed stayed "in progress" in the Processes panel for the rest of the
+  session. Its row is now marked as failed.
+
 ## [0.4.4] - 2026-12-08
 
 FTPS fixes on top of v0.4.3. FTPS works with servers that require TLS session resumption, such as
@@ -321,7 +335,7 @@ recover from the unexpected.
   with an earlier (possibly already-finished) row corrupted both progress bars. Each transfer
   now gets a unique ID, and a 0-byte transfer -- which could never trip the old "current reached
   total" threshold -- gets an explicit completion signal instead of sitting at "in progress"
-  forever.
+  forever. ([#43](https://github.com/MawCeron/lazyftp/issues/43))
 - An SFTP server that accepted the SSH handshake but never answered the SFTP subsystem request
   could hang the connection attempt forever; the connect timeout now covers that negotiation too.
 - Bordered panels rendered 2 columns narrower than the width they were asked for; side by side,

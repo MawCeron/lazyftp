@@ -216,6 +216,11 @@ correction is written to the Log):
 max_transfers = 3
 ```
 
+Press `c` to cancel a transfer. A list of the transfers running or queued opens: `Enter` on one
+asks to confirm, a second `Enter` cancels it and `Esc` goes back. Cancelling a folder stops it at
+its next file and keeps the files already done. A cancelled transfer deletes the partial file it
+left behind and shows as cancelled in the Processes panel, not as an error.
+
 A name the server sends that is not a single file name, such as `..` or one with a slash in it, is
 skipped and written to the Log, and the rest of the folder goes on. Control characters and
 bidirectional overrides in names, paths and messages are shown as `?`.
@@ -265,6 +270,7 @@ press `?`.
 | `Tab` | Switch panel within the current group (Local/Remote, or Log/Processes) |
 | `Shift+Tab` | Switch between the Local/Remote group and the Log/Processes group |
 | `U` / `D` | Upload / download whichever side has marked files, regardless of focus |
+| `c` | Cancel a transfer: pick it from the ones running or queued, then confirm |
 | `q` / `Q` | Quit |
 | `Ctrl+C` | Quit from anywhere, including the dialogs |
 

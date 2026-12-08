@@ -44,7 +44,9 @@ only wires those together; the parsing of a destination lives in `config.ParseTa
 Inside `ui`, `app.go` is the largest file in the project and the one to read first: it holds the
 model, the message dispatch, the layout arithmetic and the handlers. `panel.go` is the file
 browser used for both sides. `connectionbar.go` is the form at the top. `processes.go` and
-`log.go` are the two bottom panels. `helpers.go` draws the borders everything else sits inside.
+`log.go` are the two bottom panels. `canceldialog.go` is the list `c` opens, which reads
+`Manager.Jobs` and cancels through `Manager.Cancel`. `helpers.go` draws the borders everything
+else sits inside.
 
 Inside `client`, `client.go` declares the interface and the dial timeout, `protocol.go` holds the
 protocol type and the factory, and `ftp.go` and `sftp.go` are the two implementations. `sftp.go`
@@ -468,9 +470,7 @@ SFTP is binary and has no such problem.
 Defects that exist today, listed because building on top of one is expensive to undo. Each has an
 issue; when it is fixed, its entry here goes with it.
 
-**Transfers cannot be stopped from the interface.** `Manager.Cancel` stops a running or queued
-job, but nothing in the interface calls it yet: there is no key and no list of active jobs.
-([#44](https://github.com/MawCeron/lazyftp/issues/44))
+None at present.
 
 ## Running and testing it
 
