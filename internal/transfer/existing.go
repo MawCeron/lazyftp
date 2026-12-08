@@ -1,6 +1,7 @@
 package transfer
 
 import (
+	"fmt"
 	"os"
 	"path"
 	"path/filepath"
@@ -19,6 +20,16 @@ const (
 	Overwrite
 	Skip
 )
+
+// FreeName is name with the first numbered suffix (.1, .2, ...) that taken
+// does not report.
+func FreeName(name string, taken func(string) bool) string {
+	for n := 1; ; n++ {
+		if candidate := fmt.Sprintf("%s.%d", name, n); !taken(candidate) {
+			return candidate
+		}
+	}
+}
 
 func (j Job) destName() string {
 	if j.DestName != "" {

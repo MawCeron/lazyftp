@@ -19,6 +19,17 @@ func (c *writingClient) Download(_ context.Context, remotePath, localPath string
 	return os.WriteFile(localPath, []byte("new"), 0o644)
 }
 
+func TestFreeNameAppendsTheFirstFreeNumber(t *testing.T) {
+	taken := map[string]bool{"report.pdf": true}
+	if got := FreeName("report.pdf", func(n string) bool { return taken[n] }); got != "report.pdf.1" {
+		t.Errorf("FreeName = %q, want report.pdf.1", got)
+	}
+	taken["report.pdf.1"] = true
+	if got := FreeName("report.pdf", func(n string) bool { return taken[n] }); got != "report.pdf.2" {
+		t.Errorf("FreeName = %q, want report.pdf.2", got)
+	}
+}
+
 // existingDownload is a download of report.pdf onto a local folder that
 // already holds a report.pdf reading "old".
 func existingDownload(t *testing.T) (*Manager, Job, <-chan tea.Msg) {
