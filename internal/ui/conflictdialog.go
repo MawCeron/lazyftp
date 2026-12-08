@@ -49,6 +49,14 @@ func newConflictDialog(jobs []transfer.Job, dest []model.FileInfo) (conflictDial
 
 func (d conflictDialog) current() transfer.Job { return d.batch[d.collide[d.at]] }
 
+// kind tells a folder that merges into an existing one from an entry whose
+// type differs from what is in its way, which nothing may overwrite.
+func (d conflictDialog) kind(i int) (merge, mismatch bool) {
+	dir := d.batch[i].File.IsDir()
+	mismatch = d.dest[d.batch[i].File.Name] != dir
+	return dir && !mismatch, mismatch
+}
+
 func (d conflictDialog) Update(msg tea.KeyPressMsg) (conflictDialog, conflictOutcome) {
 	switch {
 	case key.Matches(msg, keyConflictAbandon):
@@ -77,15 +85,15 @@ func (d conflictDialog) Update(msg tea.KeyPressMsg) (conflictDialog, conflictOut
 // The maps it writes are shared with the dialog's earlier copies, which App
 // drops.
 func (d conflictDialog) settle(i int, msg tea.KeyPressMsg) bool {
-	folder := d.batch[i].File.IsDir()
+	merge, mismatch := d.kind(i)
 	switch {
-	case key.Matches(msg, keyConflictOverwrite):
+	case key.Matches(msg, keyConflictOverwrite) && !mismatch:
 		d.batch[i].OnExisting = transfer.Overwrite
-	case key.Matches(msg, keyConflictSkip) && folder:
+	case key.Matches(msg, keyConflictSkip) && merge:
 		d.batch[i].OnExisting = transfer.Skip
 	case key.Matches(msg, keyConflictSkip):
 		d.dropped[i] = true
-	case key.Matches(msg, keyConflictPerFile) && folder:
+	case key.Matches(msg, keyConflictPerFile) && merge:
 		d.batch[i].OnExisting = transfer.Ask
 	case key.Matches(msg, keyConflictRename):
 		name := transfer.FreeName(d.batch[i].File.Name, func(n string) bool { return d.taken[n] })
@@ -127,6 +135,11 @@ func (d conflictDialog) View(maxWidth int) string {
 		title, name = "Folder Exists", name+"/"
 	}
 	format := "%s already exists."
+	if _, mismatch := d.kind(d.collide[d.at]); mismatch && d.current().File.IsDir() {
+		format = "%s: a file by that name is in the way."
+	} else if mismatch {
+		format = "%s: a folder by that name is in the way."
+	}
 	room := inner - runewidth.StringWidth(fmt.Sprintf(format, ""))
 	body := fmt.Sprintf(format, runewidth.Truncate(printable(name), room, "..."))
 	if left := len(d.collide) - d.at; left > 1 {
@@ -141,8 +154,13 @@ func (d conflictDialog) View(maxWidth int) string {
 
 // keys are the answers the question takes, for the footer.
 func (d conflictDialog) keys() []key.Binding {
-	keys := []key.Binding{keyConflictOverwrite, keyConflictSkip, keyConflictRename}
-	if d.current().File.IsDir() {
+	var keys []key.Binding
+	merge, mismatch := d.kind(d.collide[d.at])
+	if !mismatch {
+		keys = append(keys, keyConflictOverwrite)
+	}
+	keys = append(keys, keyConflictSkip, keyConflictRename)
+	if merge {
 		keys = append(keys, keyConflictPerFile)
 	}
 	if len(d.collide)-d.at > 1 {

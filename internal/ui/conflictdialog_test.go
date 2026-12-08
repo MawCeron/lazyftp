@@ -242,3 +242,32 @@ func TestAFolderSkipsWhatExistsInsideIt(t *testing.T) {
 		}
 	}
 }
+
+func TestAFileInTheWayOfAFolderOffersNoOverwrite(t *testing.T) {
+	for name, c := range map[string]struct {
+		job  model.FileInfo
+		dest model.FileInfo
+	}{
+		"folder over a file": {dir("photos"), model.FileInfo{Name: "photos"}},
+		"file over a folder": {model.FileInfo{Name: "photos"}, dir("photos")},
+	} {
+		jobs := []transfer.Job{{File: c.job, Direction: transfer.Upload}}
+		d, _ := newConflictDialog(jobs, []model.FileInfo{c.dest})
+		for _, k := range []string{"o", "f"} {
+			if _, outcome := answer(t, d, k); outcome != conflictStays {
+				t.Errorf("%s: %s was taken", name, k)
+			}
+		}
+		for _, b := range d.keys() {
+			if b.Help().Key == "o" || b.Help().Key == "f" {
+				t.Errorf("%s: the footer offers %s", name, b.Help().Key)
+			}
+		}
+		if v := d.View(80); !strings.Contains(v, "by that name is in the way") {
+			t.Errorf("%s: the question does not say what is in the way:\n%s", name, v)
+		}
+		if s, _ := answer(t, d, "s"); len(s.jobs()) != 0 {
+			t.Errorf("%s: skip kept %+v", name, s.jobs())
+		}
+	}
+}
