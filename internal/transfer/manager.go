@@ -53,6 +53,8 @@ type Job struct {
 	// existing is the destination listing a folder job read for this level,
 	// name to whether it is a folder; nil means the job looks for itself.
 	existing map[string]bool
+	// policy is the OnExisting a folder job's files share.
+	policy *OnExisting
 }
 
 func (j Job) direction() shared.TransferDirection {
@@ -334,6 +336,10 @@ func (m *Manager) runDir(job Job) {
 	if !ok || job.context().Err() != nil {
 		return
 	}
+	if job.policy == nil {
+		policy := job.OnExisting
+		job.policy = &policy
+	}
 
 	localDirPath := filepath.Join(job.LocalPath, job.File.Name)
 	remoteDirPath := path.Join(job.RemotePath, job.destName())
@@ -401,6 +407,7 @@ func (m *Manager) runDir(job Job) {
 			id:         job.id,
 			ctx:        job.ctx,
 			existing:   existing,
+			policy:     job.policy,
 		}
 
 		if entry.IsDir() {
@@ -446,6 +453,10 @@ func (m *Manager) runDirDownload(job Job) {
 	job, ok := m.settle(p, job)
 	if !ok || job.context().Err() != nil {
 		return
+	}
+	if job.policy == nil {
+		policy := job.OnExisting
+		job.policy = &policy
 	}
 
 	localDirPath := filepath.Join(job.LocalPath, job.destName())
@@ -494,6 +505,7 @@ func (m *Manager) runDirDownload(job Job) {
 			id:         job.id,
 			ctx:        job.ctx,
 			existing:   existing,
+			policy:     job.policy,
 		}
 
 		if entry.IsDir() {

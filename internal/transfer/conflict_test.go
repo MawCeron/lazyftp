@@ -136,3 +136,66 @@ func TestOtherJobsRunWhileOneWaits(t *testing.T) {
 		return ok && d.Filename == "free.pdf"
 	})
 }
+
+// threeExisting is a download of photos/ onto a local photos/ that already
+// holds all three of its files.
+func threeExisting(t *testing.T) (*Manager, Job, <-chan tea.Msg) {
+	t.Helper()
+	local := t.TempDir()
+	os.Mkdir(filepath.Join(local, "photos"), 0o755)
+	var remote []model.FileInfo
+	for _, name := range []string{"a.jpg", "b.jpg", "c.jpg"} {
+		os.WriteFile(filepath.Join(local, "photos", name), []byte("old"), 0o644)
+		remote = append(remote, model.FileInfo{Name: name})
+	}
+	down := &writingClient{dirClient{tree: map[string][]model.FileInfo{"/pub/photos": remote}}}
+	p, msgs := startRecordingProgram(t)
+	m := NewManager(down, func() *tea.Program { return p }, 5)
+	return m, Job{File: model.FileInfo{Name: "photos", Type: model.FileTypeDir}, LocalPath: local, RemotePath: "/pub", Direction: Download}, msgs
+}
+
+func TestApplyToAllAnswersTheRestOfTheFolder(t *testing.T) {
+	m, job, msgs := threeExisting(t)
+	done := make(chan struct{})
+	go func() { m.runDirDownload(job); close(done) }()
+
+	q := askedAbout(t, msgs)
+	if !q.InFolder {
+		t.Errorf("asked %+v, want it marked as inside a folder", q)
+	}
+	q.Reply <- Reply{Answer: AnswerOverwrite, All: true}
+	<-done
+	for _, name := range []string{"a.jpg", "b.jpg", "c.jpg"} {
+		if got := contents(t, filepath.Join(job.LocalPath, "photos", name)); got != "new" {
+			t.Errorf("%s reads %q, want it overwritten", name, got)
+		}
+	}
+	for len(msgs) > 0 {
+		if isConflict(<-msgs) {
+			t.Fatal("asked again after apply-to-all")
+		}
+	}
+}
+
+func TestRenameIsAskedAgainForTheNextFile(t *testing.T) {
+	m, job, msgs := threeExisting(t)
+	done := make(chan struct{})
+	go func() { m.runDirDownload(job); close(done) }()
+
+	askedAbout(t, msgs).Reply <- Reply{Answer: AnswerRename, All: true}
+	askedAbout(t, msgs).Reply <- Reply{Answer: AnswerSkip, All: true}
+	<-done
+}
+
+func TestASingleFileIsNotAskedAboutAFolder(t *testing.T) {
+	m, job, msgs := existingDownload(t)
+	done := make(chan struct{})
+	go func() { m.run(job); close(done) }()
+
+	q := askedAbout(t, msgs)
+	if q.InFolder {
+		t.Errorf("asked %+v, want no folder", q)
+	}
+	q.Reply <- Reply{Answer: AnswerSkip}
+	<-done
+}

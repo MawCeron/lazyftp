@@ -63,20 +63,34 @@ const (
 	AnswerRename
 )
 
+// Reply answers a ConflictMsg. All gives an overwrite or a skip to every
+// later file of the same folder job; a rename is always for one file.
 type Reply struct {
 	Answer Answer
+	All    bool
 }
 
 // ConflictMsg is a job asking what to do with what is already at Path. Dir
 // says what is there is a folder; Mismatch, that it is a file where a folder
-// goes or the reverse, which cannot be overwritten. Reply is buffered, so
-// answering never blocks.
+// goes or the reverse, which cannot be overwritten. InFolder says the file is
+// part of a folder job, the only kind All means anything to. Reply is
+// buffered, so answering never blocks.
 type ConflictMsg struct {
 	Job      int64
 	Path     string
 	Dir      bool
 	Mismatch bool
+	InFolder bool
 	Reply    chan<- Reply
+}
+
+// onExisting is the policy a folder job's files share, so an answer given to
+// one of them reaches the rest.
+func (j Job) onExisting() OnExisting {
+	if j.policy != nil {
+		return *j.policy
+	}
+	return j.OnExisting
 }
 
 // lookup reports what already has a name at the job's destination, and whether
@@ -116,15 +130,23 @@ func (m *Manager) settle(p *tea.Program, job Job) (Job, bool) {
 	mismatch := dir != job.File.IsDir()
 
 	answer := AnswerSkip
-	switch {
-	case job.OnExisting == Overwrite && !mismatch:
+	switch policy := job.onExisting(); {
+	case policy == Overwrite && !mismatch:
 		return job, true
-	case job.OnExisting == Ask || mismatch && job.OnExisting != Skip:
+	case policy == Ask || mismatch && policy != Skip:
 		reply := make(chan Reply, 1)
-		p.Send(ConflictMsg{Job: job.id, Path: job.destPath(), Dir: dir, Mismatch: mismatch, Reply: reply})
+		p.Send(ConflictMsg{Job: job.id, Path: job.destPath(), Dir: dir, Mismatch: mismatch, InFolder: job.policy != nil, Reply: reply})
 		select {
 		case r := <-reply:
 			answer = r.Answer
+			if r.All && job.policy != nil {
+				switch answer {
+				case AnswerOverwrite:
+					*job.policy = Overwrite
+				case AnswerSkip:
+					*job.policy = Skip
+				}
+			}
 		case <-job.context().Done():
 			return job, true
 		}
