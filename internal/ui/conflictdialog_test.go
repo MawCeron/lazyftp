@@ -183,3 +183,33 @@ func TestTheConflictDialogFitsTheMinimumTerminal(t *testing.T) {
 		t.Fatalf("dialog is %d wide, the terminal has %d", w, minWidth)
 	}
 }
+
+func TestApplyToAllSettlesTheRestOfTheBatch(t *testing.T) {
+	d, _ := newConflictDialog(uploads("a", "b", "c", "d"), files("a", "b", "c", "d"))
+	d, _ = answer(t, d, "o")
+	if v := d.View(80); !strings.Contains(v, "[ ] apply to all 3") {
+		t.Errorf("the toggle does not show the three left:\n%s", v)
+	}
+	d, outcome := answer(t, d, "a", "s")
+	if outcome != conflictDone {
+		t.Fatalf("outcome %v, want the rest settled by one answer", outcome)
+	}
+	if jobs := d.jobs(); len(jobs) != 1 || jobs[0].File.Name != "a" {
+		t.Fatalf("enqueued %+v, want only a", jobs)
+	}
+}
+
+func TestApplyToAllDoesNotRenameTheRest(t *testing.T) {
+	d, _ := newConflictDialog(uploads("a", "b"), files("a", "b"))
+	d, outcome := answer(t, d, "a", "r")
+	if outcome != conflictStays {
+		t.Fatalf("outcome %v, want b still asked about", outcome)
+	}
+}
+
+func TestOneCollisionOffersNoApplyToAll(t *testing.T) {
+	d, _ := newConflictDialog(uploads("a", "b"), files("a"))
+	if v := d.View(80); strings.Contains(v, "apply to all") {
+		t.Errorf("a single collision offers apply to all:\n%s", v)
+	}
+}

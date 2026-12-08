@@ -110,6 +110,7 @@ var (
 	keyConflictOverwrite = key.NewBinding(key.WithKeys("o"), key.WithHelp("o", "overwrite"))
 	keyConflictSkip      = key.NewBinding(key.WithKeys("s"), key.WithHelp("s", "skip"))
 	keyConflictRename    = key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "rename"))
+	keyConflictAll       = key.NewBinding(key.WithKeys("a"), key.WithHelp("a", "apply to all"))
 	keyConflictAbandon   = key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "abandon"))
 
 	keyHostKeyTrust  = key.NewBinding(key.WithKeys("y"), key.WithHelp("y", "trust host"))

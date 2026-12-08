@@ -26,6 +26,7 @@ type conflictDialog struct {
 	dest    map[string]bool // the destination listing: name → isDir
 	collide []int           // the colliding entries of batch, in order
 	at      int             // the one being asked about
+	all     bool            // apply the next overwrite or skip to every collision left
 	dropped map[int]bool
 	taken   map[string]bool // the names a rename may not pick
 }
@@ -49,23 +50,35 @@ func newConflictDialog(jobs []transfer.Job, dest []model.FileInfo) (conflictDial
 func (d conflictDialog) current() transfer.Job { return d.batch[d.collide[d.at]] }
 
 func (d conflictDialog) Update(msg tea.KeyPressMsg) (conflictDialog, conflictOutcome) {
-	if key.Matches(msg, keyConflictAbandon) {
-		return d, conflictAbandoned
-	}
-	i := d.collide[d.at]
 	switch {
-	case key.Matches(msg, keyConflictOverwrite):
-		d.batch[i].OnExisting = transfer.Overwrite
-	case key.Matches(msg, keyConflictSkip):
-		d.dropped[i] = true
+	case key.Matches(msg, keyConflictAbandon):
+		return d, conflictAbandoned
+	case key.Matches(msg, keyConflictAll):
+		d.all = !d.all
+		return d, conflictStays
+	case key.Matches(msg, keyConflictOverwrite), key.Matches(msg, keyConflictSkip):
+		last := d.at
+		if d.all {
+			last = len(d.collide) - 1
+		}
+		for ; d.at <= last; d.at++ {
+			i := d.collide[d.at]
+			if key.Matches(msg, keyConflictSkip) {
+				d.dropped[i] = true
+			} else {
+				d.batch[i].OnExisting = transfer.Overwrite
+			}
+		}
 	case key.Matches(msg, keyConflictRename):
+		i := d.collide[d.at]
 		name := transfer.FreeName(d.batch[i].File.Name, func(n string) bool { return d.taken[n] })
 		d.taken[name] = true
 		d.batch[i].DestName = name
+		d.at++
 	default:
 		return d, conflictStays
 	}
-	if d.at++; d.at == len(d.collide) {
+	if d.at == len(d.collide) {
 		return d, conflictDone
 	}
 	return d, conflictStays
@@ -99,10 +112,21 @@ func (d conflictDialog) View(maxWidth int) string {
 	format := "%s already exists."
 	room := inner - runewidth.StringWidth(fmt.Sprintf(format, ""))
 	body := fmt.Sprintf(format, runewidth.Truncate(printable(d.current().File.Name), room, "..."))
+	if left := len(d.collide) - d.at; left > 1 {
+		box := "[ ]"
+		if d.all {
+			box = "[x]"
+		}
+		body += fmt.Sprintf("\n\n%s apply to all %d", box, left)
+	}
 	return dialogBox("File Exists", body, width)
 }
 
 // keys are the answers the question takes, for the footer.
 func (d conflictDialog) keys() []key.Binding {
-	return []key.Binding{keyConflictOverwrite, keyConflictSkip, keyConflictRename, keyConflictAbandon}
+	keys := []key.Binding{keyConflictOverwrite, keyConflictSkip, keyConflictRename}
+	if len(d.collide)-d.at > 1 {
+		keys = append(keys, keyConflictAll)
+	}
+	return append(keys, keyConflictAbandon)
 }
