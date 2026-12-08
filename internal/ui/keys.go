@@ -100,6 +100,10 @@ var (
 	keyReplaceOK   = key.NewBinding(key.WithKeys("y"), key.WithHelp("y", "replace"))
 	keyBack        = key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "back"))
 
+	// The cancel-transfer dialog: Enter picks a job, Enter again cancels it.
+	keyCancelPick    = key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "cancel it"))
+	keyCancelConfirm = key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "yes, cancel"))
+
 	keyHostKeyTrust  = key.NewBinding(key.WithKeys("y"), key.WithHelp("y", "trust host"))
 	keyHostKeyReject = key.NewBinding(key.WithKeys("n", "esc"), key.WithHelp("n/esc", "reject"))
 )
