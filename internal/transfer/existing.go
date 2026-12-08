@@ -54,37 +54,94 @@ func listing(entries []model.FileInfo) map[string]bool {
 	return names
 }
 
-// destExists reports whether something already has the job's destination
-// name. A folder job hands its files the listing of their level; a job without
-// one looks for itself. A listing that fails reads as no file: the upload that
-// follows would fail on the same directory.
-func (m *Manager) destExists(job Job) bool {
-	name := job.destName()
-	if job.existing != nil {
-		_, ok := job.existing[name]
-		return ok
-	}
-	if job.Direction == Download {
-		_, err := os.Lstat(job.destPath())
-		return err == nil
-	}
-	entries, err := m.client.List(job.RemotePath)
-	if err != nil {
-		return false
-	}
-	_, ok := listing(entries)[name]
-	return ok
+// Answer is the user's choice about one file already at the destination.
+type Answer int
+
+const (
+	AnswerOverwrite Answer = iota
+	AnswerSkip
+	AnswerRename
+)
+
+type Reply struct {
+	Answer Answer
 }
 
-// keepsExisting reports whether the job must leave its destination alone, and
-// says so in the Log and on its row.
-func (m *Manager) keepsExisting(p *tea.Program, job Job) bool {
-	if job.OnExisting == Overwrite || !m.destExists(job) {
-		return false
+// ConflictMsg is a job asking what to do with what is already at Path. Dir
+// says what is there is a folder; Mismatch, that it is a file where a folder
+// goes or the reverse, which cannot be overwritten. Reply is buffered, so
+// answering never blocks.
+type ConflictMsg struct {
+	Job      int64
+	Path     string
+	Dir      bool
+	Mismatch bool
+	Reply    chan<- Reply
+}
+
+// lookup reports what already has a name at the job's destination, and whether
+// it is a folder. A folder job hands its files the listing of their level; a
+// job without one reads its own, once. A listing that fails reads as empty:
+// the upload that follows would fail on the same directory.
+func (m *Manager) lookup(job Job) func(name string) (exists, dir bool) {
+	names := job.existing
+	if names == nil && job.Direction == Upload {
+		names = map[string]bool{}
+		if entries, err := m.client.List(job.RemotePath); err == nil {
+			names = listing(entries)
+		}
+	}
+	if names != nil {
+		return func(name string) (bool, bool) {
+			dir, ok := names[name]
+			return ok, dir
+		}
+	}
+	return func(name string) (bool, bool) {
+		info, err := os.Lstat(filepath.Join(job.LocalPath, name))
+		return err == nil, err == nil && info.IsDir()
+	}
+}
+
+// settle decides what the job does about its destination: write as it is, write
+// under another name, or leave it alone (false), which it reports in the Log
+// and on its row. A folder that finds a folder merges into it. A job cancelled
+// while asking goes ahead, for its own context check to stop it.
+func (m *Manager) settle(p *tea.Program, job Job) (Job, bool) {
+	look := m.lookup(job)
+	exists, dir := look(job.destName())
+	if !exists || (dir && job.File.IsDir()) {
+		return job, true
+	}
+	mismatch := dir != job.File.IsDir()
+
+	answer := AnswerSkip
+	switch {
+	case job.OnExisting == Overwrite && !mismatch:
+		return job, true
+	case job.OnExisting == Ask || mismatch && job.OnExisting != Skip:
+		reply := make(chan Reply, 1)
+		p.Send(ConflictMsg{Job: job.id, Path: job.destPath(), Dir: dir, Mismatch: mismatch, Reply: reply})
+		select {
+		case r := <-reply:
+			answer = r.Answer
+		case <-job.context().Done():
+			return job, true
+		}
+	}
+
+	switch {
+	case answer == AnswerOverwrite && !mismatch:
+		return job, true
+	case answer == AnswerRename:
+		original := job.destName()
+		job.DestName = FreeName(original, func(n string) bool { taken, _ := look(n); return taken })
+		p.Send(shared.LogMsg{Message: fmt.Sprintf("Renamed to %s: %s", job.DestName, original), Level: shared.LogInfo})
+		return job, true
 	}
 	if job.row != 0 {
 		p.Send(shared.TransferCancelledMsg{ID: job.row, Filename: job.File.Name})
 	}
 	p.Send(shared.LogMsg{Message: "Skipped (exists): " + job.destPath(), Level: shared.LogInfo})
-	return true
+	return job, false
 }

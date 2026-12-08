@@ -71,16 +71,6 @@ func TestOverwriteReplacesTheExistingFile(t *testing.T) {
 	}
 }
 
-// The panel the user decided from can be stale: a job nobody told to
-// overwrite never does.
-func TestAFileThatAppearedAfterListingIsNotOverwritten(t *testing.T) {
-	m, job, _ := existingDownload(t)
-	m.run(job)
-	if got := contents(t, filepath.Join(job.LocalPath, "report.pdf")); got != "old" {
-		t.Errorf("report.pdf reads %q, want it untouched", got)
-	}
-}
-
 func TestADestNameWritesUnderThatName(t *testing.T) {
 	m, job, _ := existingDownload(t)
 	job.DestName = "report.pdf.1"

@@ -330,6 +330,10 @@ func (m *Manager) runDir(job Job) {
 	if job.context().Err() != nil {
 		return
 	}
+	job, ok := m.settle(p, job)
+	if !ok || job.context().Err() != nil {
+		return
+	}
 
 	localDirPath := filepath.Join(job.LocalPath, job.File.Name)
 	remoteDirPath := path.Join(job.RemotePath, job.destName())
@@ -437,6 +441,10 @@ func (m *Manager) runDirDownload(job Job) {
 		return
 	}
 	if job.context().Err() != nil {
+		return
+	}
+	job, ok := m.settle(p, job)
+	if !ok || job.context().Err() != nil {
 		return
 	}
 
@@ -547,6 +555,10 @@ func (m *Manager) run(job Job) {
 	if job.Direction == Download && !m.acceptName(p, filename) {
 		return
 	}
+	job, ok := m.settle(p, job)
+	if !ok {
+		return
+	}
 	if job.context().Err() != nil {
 		if job.row != 0 {
 			p.Send(shared.TransferCancelledMsg{ID: job.row, Filename: filename})
@@ -555,9 +567,6 @@ func (m *Manager) run(job Job) {
 			Message: fmt.Sprintf("Cancelled transfer: %s", filename),
 			Level:   shared.LogInfo,
 		})
-		return
-	}
-	if m.keepsExisting(p, job) {
 		return
 	}
 	id := job.row
