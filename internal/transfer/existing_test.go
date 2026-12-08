@@ -41,6 +41,35 @@ func contents(t *testing.T, file string) string {
 	return string(b)
 }
 
+func TestSkipLeavesTheExistingFileUntouched(t *testing.T) {
+	m, job, msgs := existingDownload(t)
+	job.OnExisting = Skip
+	m.run(job)
+	if got := contents(t, filepath.Join(job.LocalPath, "report.pdf")); got != "old" {
+		t.Errorf("report.pdf reads %q, want it untouched", got)
+	}
+	waitFor(t, msgs, isLog("Skipped (exists): "+filepath.Join(job.LocalPath, "report.pdf")))
+}
+
+func TestOverwriteReplacesTheExistingFile(t *testing.T) {
+	m, job, _ := existingDownload(t)
+	job.OnExisting = Overwrite
+	m.run(job)
+	if got := contents(t, filepath.Join(job.LocalPath, "report.pdf")); got != "new" {
+		t.Errorf("report.pdf reads %q, want it replaced", got)
+	}
+}
+
+// The panel the user decided from can be stale: a job nobody told to
+// overwrite never does.
+func TestAFileThatAppearedAfterListingIsNotOverwritten(t *testing.T) {
+	m, job, _ := existingDownload(t)
+	m.run(job)
+	if got := contents(t, filepath.Join(job.LocalPath, "report.pdf")); got != "old" {
+		t.Errorf("report.pdf reads %q, want it untouched", got)
+	}
+}
+
 func TestADestNameWritesUnderThatName(t *testing.T) {
 	m, job, _ := existingDownload(t)
 	job.DestName = "report.pdf.1"
@@ -77,6 +106,21 @@ func TestARenamedFolderIsCreatedUnderItsNewName(t *testing.T) {
 	m.runDirDownload(Job{File: model.FileInfo{Name: "photos", Type: model.FileTypeDir}, DestName: "photos.1", LocalPath: local, RemotePath: "/pub", Direction: Download})
 	if got := contents(t, filepath.Join(local, "photos.1", "a.jpg")); got != "new" {
 		t.Errorf("photos.1/a.jpg reads %q", got)
+	}
+}
+
+func TestAFolderSkipsTheFilesThatExistInside(t *testing.T) {
+	local := t.TempDir()
+	os.Mkdir(filepath.Join(local, "photos"), 0o755)
+	os.WriteFile(filepath.Join(local, "photos", "a.jpg"), []byte("old"), 0o644)
+	down := &writingClient{dirClient{tree: map[string][]model.FileInfo{"/pub/photos": {{Name: "a.jpg"}, {Name: "b.jpg"}}}}}
+	m := NewManager(down, func() *tea.Program { return startHeadlessProgram(t) }, 5)
+	m.runDirDownload(Job{File: model.FileInfo{Name: "photos", Type: model.FileTypeDir}, LocalPath: local, RemotePath: "/pub", Direction: Download, OnExisting: Skip})
+	if got := contents(t, filepath.Join(local, "photos", "a.jpg")); got != "old" {
+		t.Errorf("a.jpg reads %q, want it untouched", got)
+	}
+	if got := contents(t, filepath.Join(local, "photos", "b.jpg")); got != "new" {
+		t.Errorf("b.jpg reads %q, want it downloaded", got)
 	}
 }
 

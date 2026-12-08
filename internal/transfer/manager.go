@@ -39,6 +39,7 @@ type Job struct {
 	RemotePath string
 	Direction  Direction
 
+	OnExisting OnExisting
 	// DestName is the name at the destination; empty means File.Name.
 	DestName string
 
@@ -48,6 +49,10 @@ type Job struct {
 	// row is the Processes row Enqueue gave a single-file job; 0 means run
 	// makes its own.
 	row int64
+
+	// existing is the destination listing a folder job read for this level,
+	// name to whether it is a folder; nil means the job looks for itself.
+	existing map[string]bool
 }
 
 func (j Job) direction() shared.TransferDirection {
@@ -328,6 +333,7 @@ func (m *Manager) runDir(job Job) {
 
 	localDirPath := filepath.Join(job.LocalPath, job.File.Name)
 	remoteDirPath := path.Join(job.RemotePath, job.destName())
+	existing := map[string]bool{}
 
 	// A single file upload overwrites an existing remote file; re-uploading a
 	// directory must merge into an existing one the same way instead of
@@ -344,6 +350,10 @@ func (m *Manager) runDir(job Job) {
 			Message: fmt.Sprintf("Directory already exists, merging: %s", remoteDirPath),
 			Level:   shared.LogInfo,
 		})
+		existing = nil
+		if entries, err := m.client.List(remoteDirPath); err == nil {
+			existing = listing(entries)
+		}
 	} else {
 		p.Send(shared.LogMsg{
 			Message: fmt.Sprintf("Directory created: %s", remoteDirPath),
@@ -383,8 +393,10 @@ func (m *Manager) runDir(job Job) {
 			LocalPath:  localDirPath,
 			RemotePath: remoteDirPath,
 			Direction:  Upload,
+			OnExisting: job.OnExisting,
 			id:         job.id,
 			ctx:        job.ctx,
+			existing:   existing,
 		}
 
 		if entry.IsDir() {
@@ -444,6 +456,14 @@ func (m *Manager) runDirDownload(job Job) {
 		Level:   shared.LogInfo,
 	})
 
+	var existing map[string]bool
+	if local, err := os.ReadDir(localDirPath); err == nil {
+		existing = map[string]bool{}
+		for _, e := range local {
+			existing[e.Name()] = e.IsDir()
+		}
+	}
+
 	entries, err := m.client.List(remoteDirPath)
 	if err != nil {
 		p.Send(shared.LogMsg{
@@ -462,8 +482,10 @@ func (m *Manager) runDirDownload(job Job) {
 			LocalPath:  localDirPath,
 			RemotePath: remoteDirPath,
 			Direction:  Download,
+			OnExisting: job.OnExisting,
 			id:         job.id,
 			ctx:        job.ctx,
+			existing:   existing,
 		}
 
 		if entry.IsDir() {
@@ -533,6 +555,9 @@ func (m *Manager) run(job Job) {
 			Message: fmt.Sprintf("Cancelled transfer: %s", filename),
 			Level:   shared.LogInfo,
 		})
+		return
+	}
+	if m.keepsExisting(p, job) {
 		return
 	}
 	id := job.row
