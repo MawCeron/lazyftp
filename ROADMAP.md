@@ -98,6 +98,12 @@ closes those and updates the dependencies that had known vulnerabilities.
 - Dependency updates, among them Bubble Tea 2.1.1, which carries a security fix for terminal size
   reports.
 
+## v0.4.4 — FTPS fixes
+
+- [#131](https://github.com/MawCeron/lazyftp/issues/131) Data connections resume the control connection's TLS session, which vsftpd and
+  FileZilla Server require.
+- [#108](https://github.com/MawCeron/lazyftp/issues/108) Implicit FTPS on port 990.
+
 ## v0.5.0 — Transfer queue and permissions
 
 - [#6](https://github.com/MawCeron/lazyftp/issues/6) Remember pending transfers across restarts, offering them back as new transfers.
@@ -120,7 +126,6 @@ closes those and updates the dependencies that had known vulnerabilities.
 
 ## v0.6.0 — Interoperability
 
-- [#108](https://github.com/MawCeron/lazyftp/issues/108) Implicit FTPS, which port 990 already promises and only explicit TLS delivers.
 - [#109](https://github.com/MawCeron/lazyftp/issues/109) The rest of `ssh_config`: known_hosts paths, `ProxyJump` with one hop, and
   `ServerLocation`.
 - [#110](https://github.com/MawCeron/lazyftp/issues/110) `keyboard-interactive` authentication for SFTP, for servers with PAM, one-time
