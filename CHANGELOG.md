@@ -22,6 +22,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   suggest first that the credentials might be wrong or that the server might not offer TLS, which
   sent people to check their password for a certificate problem.
 
+### Changed
+
+- Dependencies updated: Bubble Tea 2.2.0, Bubbles 2.2.2, Lip Gloss 2.1.1, pkg/sftp 1.13.13,
+  golang.org/x/crypto 0.59.0 and goftp 0.1.2. goftp's errors now keep their cause, which is how
+  lazyftp tells a rejected certificate from a wrong password.
+  ([#124](https://github.com/MawCeron/lazyftp/pull/124),
+  [#126](https://github.com/MawCeron/lazyftp/pull/126),
+  [#127](https://github.com/MawCeron/lazyftp/pull/127),
+  [#128](https://github.com/MawCeron/lazyftp/pull/128),
+  [#129](https://github.com/MawCeron/lazyftp/pull/129))
+
 ## [0.4.3] - 2026-11-04
 
 Hardening on top of v0.4.2. A server can no longer use the Unicode text-direction controls to
