@@ -7,6 +7,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"errors"
 	"math/big"
 	"net"
 	"testing"
@@ -67,5 +68,18 @@ func TestFTPSDataConnectionsResumeTheControlSession(t *testing.T) {
 	}
 	if len(files) != 1 || files[0].Name != "file.txt" {
 		t.Errorf("listed %v, want file.txt", files)
+	}
+}
+
+// A caller can tell a certificate that failed verification from any other
+// failure to connect.
+func TestFTPSReportsAnUntrustedCertificateAsSuch(t *testing.T) {
+	config, _ := certFor127(t)
+	s := startExplicitFTPS(t, config)
+
+	err := NewFTPSClient(nil).Connect("127.0.0.1", "u", "p", s.port())
+	var untrusted x509.UnknownAuthorityError
+	if !errors.As(err, &untrusted) {
+		t.Errorf("Connect error = %v, want one that unwraps to x509.UnknownAuthorityError", err)
 	}
 }
