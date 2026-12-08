@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"crypto/tls"
 	"crypto/x509"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -83,6 +84,12 @@ func (c *FTPClient) Connect(host, user, pass string, port int) error {
 	// DialConfig only builds a pool; nothing has reached the server yet.
 	if _, err := conn.Getwd(); err != nil {
 		conn.Close()
+		// The certificate is checked here too, and its error says what is
+		// wrong better than any hint about TLS or credentials.
+		var badCert *tls.CertificateVerificationError
+		if errors.As(err, &badCert) {
+			return fmt.Errorf("unable to connect to %s: %w", c.host, err)
+		}
 		if implicit {
 			// No AUTH TLS is sent on an implicit connection, so a 530 here
 			// can only be the login.

@@ -83,6 +83,9 @@ func TestFTPSReportsAnUntrustedCertificateAsSuch(t *testing.T) {
 	if !errors.As(err, &untrusted) {
 		t.Errorf("Connect error = %v, want one that unwraps to x509.UnknownAuthorityError", err)
 	}
+	if err != nil && strings.Contains(err.Error(), "credentials") {
+		t.Errorf("Connect error = %v, blames the credentials for a certificate", err)
+	}
 }
 
 func TestFTPSIsImplicitOnPort990(t *testing.T) {
@@ -160,6 +163,9 @@ func TestImplicitFTPSStillVerifiesTheCertificate(t *testing.T) {
 			}
 			if !tc.check(err) {
 				t.Errorf("Connect error = %v, want one that unwraps to %s", err, tc.want)
+			}
+			if strings.Contains(err.Error(), "credentials") {
+				t.Errorf("Connect error = %v, blames the credentials for a certificate", err)
 			}
 			if sent := s.sent(); len(sent) != 0 {
 				t.Errorf("commands reached an unverified server: %q", sent)
