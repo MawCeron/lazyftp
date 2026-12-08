@@ -66,7 +66,7 @@ func (c *dirClient) List(path string) ([]model.FileInfo, error) {
 	return c.tree[path], nil
 }
 func (c *dirClient) Upload(_ context.Context, localPath, remotePath string, _ func(int64)) error {
-	c.uploaded = append(c.uploaded, path.Join(remotePath, filepath.Base(localPath)))
+	c.uploaded = append(c.uploaded, remotePath)
 	return nil
 }
 func (c *dirClient) Download(_ context.Context, remotePath, _ string, _ func(int64)) error {
@@ -263,7 +263,7 @@ func (c *ctxClient) Download(ctx context.Context, remotePath, localPath string, 
 	name := path.Base(remotePath)
 	c.record(name)
 	if c.pass[name] {
-		os.WriteFile(filepath.Join(localPath, name), []byte("done"), 0o644)
+		os.WriteFile(localPath, []byte("done"), 0o644)
 		return c.finish()
 	}
 	return c.hold(ctx)
@@ -322,7 +322,7 @@ type partialClient struct {
 }
 
 func (c *partialClient) Download(ctx context.Context, remotePath, localPath string, _ func(int64)) error {
-	os.WriteFile(filepath.Join(localPath, path.Base(remotePath)), []byte("half"), 0o644)
+	os.WriteFile(localPath, []byte("half"), 0o644)
 	close(c.written)
 	<-ctx.Done()
 	return ctx.Err()

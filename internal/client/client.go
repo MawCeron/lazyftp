@@ -15,6 +15,8 @@ type Client interface {
 	Connect(host, user, pass string, port int) error
 	Disconnect() error
 	List(path string) ([]model.FileInfo, error)
+	// Upload and Download take both ends as full file paths: the destination
+	// may be named differently from the source.
 	Upload(ctx context.Context, localPath, remotePath string, progress func(int64)) error
 	Download(ctx context.Context, remotePath, localPath string, progress func(int64)) error
 	Mkdir(path string) error

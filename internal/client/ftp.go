@@ -183,7 +183,7 @@ func (c *FTPClient) Upload(ctx context.Context, localPath, remotePath string, pr
 	if c.conn == nil {
 		return fmt.Errorf("no active connection")
 	}
-	if err := checkPath(remotePath, filepath.Base(localPath)); err != nil {
+	if err := checkPath(remotePath); err != nil {
 		return err
 	}
 
@@ -205,7 +205,6 @@ func (c *FTPClient) Upload(ctx context.Context, localPath, remotePath string, pr
 		Ctx:      ctx,
 	}
 
-	remotePath = path.Join(remotePath, filepath.Base(localPath))
 	if err := c.conn.Store(remotePath, reader); err != nil {
 		return fmt.Errorf("error uploading file: %w", err)
 	}
@@ -232,8 +231,7 @@ func (c *FTPClient) Download(ctx context.Context, remotePath, localPath string, 
 		}
 	}
 
-	destPath := filepath.Join(localPath, filepath.Base(remotePath))
-	f, err := os.Create(destPath)
+	f, err := os.Create(localPath)
 	if err != nil {
 		return fmt.Errorf("error creating local file: %w", err)
 	}

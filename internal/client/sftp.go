@@ -7,8 +7,6 @@ import (
 	"io"
 	"net"
 	"os"
-	"path"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -389,8 +387,7 @@ func (c *SFTPClient) Upload(ctx context.Context, localPath, remotePath string, p
 			return fmt.Errorf("error reading local file: %w", err)
 		}
 
-		dstPath := path.Join(remotePath, filepath.Base(localPath))
-		dst, err := cl.Create(dstPath)
+		dst, err := cl.Create(remotePath)
 		if err != nil {
 			return fmt.Errorf("error creating remote file: %w", err)
 		}
@@ -423,8 +420,7 @@ func (c *SFTPClient) Download(ctx context.Context, remotePath, localPath string,
 			return fmt.Errorf("error reading remote file: %w", err)
 		}
 
-		destPath := filepath.Join(localPath, filepath.Base(remotePath))
-		f, err := os.Create(destPath)
+		f, err := os.Create(localPath)
 		if err != nil {
 			return fmt.Errorf("error creating local file: %w", err)
 		}

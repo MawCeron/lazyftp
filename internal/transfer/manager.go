@@ -571,11 +571,9 @@ func (m *Manager) run(job Job) {
 	var err error
 	switch job.Direction {
 	case Upload:
-		localFile := filepath.Join(job.LocalPath, filename)
-		err = m.client.Upload(job.context(), localFile, job.RemotePath, progress)
+		err = m.client.Upload(job.context(), filepath.Join(job.LocalPath, filename), path.Join(job.RemotePath, filename), progress)
 	case Download:
-		remoteFile := path.Join(job.RemotePath, filename)
-		err = m.client.Download(job.context(), remoteFile, job.LocalPath, progress)
+		err = m.client.Download(job.context(), path.Join(job.RemotePath, filename), filepath.Join(job.LocalPath, filename), progress)
 	}
 
 	if err != nil {
