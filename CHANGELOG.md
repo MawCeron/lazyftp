@@ -18,6 +18,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   implicit server saw no TLS handshake and the connection failed or waited until it timed out.
   TLS now starts as soon as the connection opens on 990, with the certificate verified as before;
   on any other port FTPS stays explicit. ([#108](https://github.com/MawCeron/lazyftp/issues/108))
+- When an FTPS server's certificate fails verification, the error now says only that. It used to
+  suggest first that the credentials might be wrong or that the server might not offer TLS, which
+  sent people to check their password for a certificate problem.
 
 ## [0.4.3] - 2026-11-04
 
