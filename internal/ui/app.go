@@ -43,6 +43,8 @@ type App struct {
 	fileInfoOpen bool
 	fileInfoFile model.FileInfo
 
+	cancelling *cancelDialog
+
 	hostKey *hostKeyPromptMsg
 
 	cfg     config.Config
@@ -304,6 +306,7 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
 
 	a = a.drainProtoLog()
+	a = a.refreshCancelDialog()
 
 	switch msg := msg.(type) {
 
@@ -398,6 +401,10 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return a, nil
 		}
 
+		if a.cancelling != nil {
+			return a.updateCancelDialog(msg), nil
+		}
+
 		// A panel's own jump-to-path input, its new-directory input, its
 		// rename input, its delete confirmation, and a filter query being
 		// typed are all modal in the same way: while any is focused, global
@@ -439,6 +446,9 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 			case key.Matches(msg, keyDownload):
 				return a.handleDirectTransfer("Remote", a.remote.markedFiles())
+
+			case key.Matches(msg, keyCancelTransfers):
+				return a.openCancelDialog(), nil
 			}
 		}
 
@@ -701,6 +711,9 @@ func (a App) render() string {
 	if a.hostKey != nil {
 		return a.withOverlay(base, hostKeyView(*a.hostKey, a.width))
 	}
+	if a.cancelling != nil {
+		return a.withOverlay(base, a.cancelling.View(a.width))
+	}
 
 	return base
 }
@@ -825,6 +838,8 @@ func (a App) hintsView() string {
 
 	km := footerKeyMap{
 		focus:        a.focus,
+		cancelling:   a.cancelling != nil,
+		confirming:   a.cancelling != nil && a.cancelling.confirm.ID != 0,
 		connecting:   a.connecting,
 		helpOpen:     a.helpOpen,
 		fileInfoOpen: a.fileInfoOpen,
@@ -1169,6 +1184,54 @@ func (a App) handleTransferDone(msg TransferDoneMsg) (App, tea.Cmd) {
 func (a App) handleTransferCancelled(msg shared.TransferCancelledMsg) (App, tea.Cmd) {
 	a.processes = a.processes.MarkCancelled(msg.ID)
 	return a, a.reloadPanels()
+}
+
+// openCancelDialog lists the jobs that can be cancelled; with none there is
+// nothing to open.
+func (a App) openCancelDialog() App {
+	if a.manager == nil {
+		return a
+	}
+	if jobs := a.manager.Jobs(); len(jobs) > 0 {
+		d := newCancelDialog(jobs)
+		a.cancelling = &d
+	}
+	return a
+}
+
+// refreshCancelDialog follows the jobs as they start and end. A dialog asking
+// about a job keeps asking even once it has ended: the answer reports it.
+func (a App) refreshCancelDialog() App {
+	if a.cancelling == nil {
+		return a
+	}
+	if a.manager == nil {
+		a.cancelling = nil
+		return a
+	}
+	d := a.cancelling.withJobs(a.manager.Jobs())
+	if len(d.jobs) == 0 && d.confirm.ID == 0 {
+		a.cancelling = nil
+		return a
+	}
+	a.cancelling = &d
+	return a
+}
+
+func (a App) updateCancelDialog(msg tea.KeyPressMsg) App {
+	d, outcome := a.cancelling.Update(msg)
+	switch outcome {
+	case cancelStays:
+		a.cancelling = &d
+	case cancelClosed:
+		a.cancelling = nil
+	case cancelChosen:
+		a.cancelling = nil
+		if a.manager == nil || !a.manager.Cancel(d.confirm.ID) {
+			a.log = a.log.Add(jobName(d.confirm)+" had already finished", LogInfo)
+		}
+	}
+	return a
 }
 
 func (a App) reloadPanels() tea.Cmd {

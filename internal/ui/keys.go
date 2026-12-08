@@ -19,14 +19,15 @@ func scrollKeys() (up, down, pageUp, pageDown key.Binding) {
 // hand-maintained copies that can drift apart.
 var (
 	// Global — available whenever a text field doesn't own the keyboard.
-	keyQuit       = key.NewBinding(key.WithKeys("q", "Q"), key.WithHelp("q", "quit"))
-	keyHelp       = key.NewBinding(key.WithKeys("?"), key.WithHelp("?", "help"))
-	keyConnect    = key.NewBinding(key.WithKeys("ctrl+l"), key.WithHelp("ctrl+l", "connection"))
-	keyDisconnect = key.NewBinding(key.WithKeys("ctrl+x"), key.WithHelp("ctrl+x", "disconnect"))
-	keySwitch     = key.NewBinding(key.WithKeys("tab"), key.WithHelp("tab", "switch panel"))
-	keySwitchZone = key.NewBinding(key.WithKeys("shift+tab"), key.WithHelp("shift+tab", "switch group"))
-	keyUpload     = key.NewBinding(key.WithKeys("U"), key.WithHelp("U", "upload marked"))
-	keyDownload   = key.NewBinding(key.WithKeys("D"), key.WithHelp("D", "download marked"))
+	keyQuit            = key.NewBinding(key.WithKeys("q", "Q"), key.WithHelp("q", "quit"))
+	keyHelp            = key.NewBinding(key.WithKeys("?"), key.WithHelp("?", "help"))
+	keyConnect         = key.NewBinding(key.WithKeys("ctrl+l"), key.WithHelp("ctrl+l", "connection"))
+	keyDisconnect      = key.NewBinding(key.WithKeys("ctrl+x"), key.WithHelp("ctrl+x", "disconnect"))
+	keySwitch          = key.NewBinding(key.WithKeys("tab"), key.WithHelp("tab", "switch panel"))
+	keySwitchZone      = key.NewBinding(key.WithKeys("shift+tab"), key.WithHelp("shift+tab", "switch group"))
+	keyUpload          = key.NewBinding(key.WithKeys("U"), key.WithHelp("U", "upload marked"))
+	keyDownload        = key.NewBinding(key.WithKeys("D"), key.WithHelp("D", "download marked"))
+	keyCancelTransfers = key.NewBinding(key.WithKeys("c"), key.WithHelp("c", "cancel transfer"))
 
 	// File panels (Local, Remote).
 	keyOpen         = key.NewBinding(key.WithKeys("enter", "l"), key.WithHelp("l/enter", "open dir / info"))
@@ -103,6 +104,7 @@ var (
 	// The cancel-transfer dialog: Enter picks a job, Enter again cancels it.
 	keyCancelPick    = key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "cancel it"))
 	keyCancelConfirm = key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "yes, cancel"))
+	keyCancelClose   = key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "close"))
 
 	keyHostKeyTrust  = key.NewBinding(key.WithKeys("y"), key.WithHelp("y", "trust host"))
 	keyHostKeyReject = key.NewBinding(key.WithKeys("n", "esc"), key.WithHelp("n/esc", "reject"))
@@ -115,6 +117,8 @@ type footerKeyMap struct {
 	connecting   bool
 	helpOpen     bool
 	fileInfoOpen bool
+	cancelling   bool
+	confirming   bool
 	hostKey      bool
 	barMode      barMode
 	jumping      bool
@@ -134,6 +138,10 @@ func (k footerKeyMap) ShortHelp() []key.Binding {
 		return []key.Binding{keyCancelHelp, up, down, pageUp, pageDown}
 	case k.fileInfoOpen:
 		return []key.Binding{keyCancelFileInfo}
+	case k.confirming:
+		return []key.Binding{keyCancelConfirm, keyBack}
+	case k.cancelling:
+		return []key.Binding{keyListMove, keyCancelPick, keyCancelClose}
 	case k.jumping:
 		return []key.Binding{keyJumpGo, keyJumpCancel}
 	case k.creatingDir:
@@ -169,7 +177,7 @@ var helpGroupTitles = []string{"Global", "File panels", "Log & Processes", "Conn
 func helpGroups() [][]key.Binding {
 	up, down, pageUp, pageDown := scrollKeys()
 	return [][]key.Binding{
-		{keyQuit, keyHelp, keyConnect, keyDisconnect, keySwitch, keySwitchZone, keyUpload, keyDownload},
+		{keyQuit, keyHelp, keyConnect, keyDisconnect, keySwitch, keySwitchZone, keyUpload, keyDownload, keyCancelTransfers},
 		{keyOpen, keyUp, keyMark, keyTransfer, keyRefresh, keySortNext, keySortFlip, keyJump, keyToggleHidden, keyMkdir, keyRename, keyDelete},
 		{up, down, pageUp, pageDown},
 		{keyNextField, keyPrevField, keyProtocol, keySubmit, keyFavorites, keyHistory, keySaveFavorite, keyCancelConnection},

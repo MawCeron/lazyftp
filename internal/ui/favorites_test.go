@@ -409,7 +409,8 @@ func TestNoFooterShowsMoreThanFiveKeys(t *testing.T) {
 	}
 	states = append(states,
 		footerKeyMap{connecting: true}, footerKeyMap{hostKey: true}, footerKeyMap{connecting: true, hostKey: true}, footerKeyMap{helpOpen: true},
-		footerKeyMap{fileInfoOpen: true}, footerKeyMap{jumping: true}, footerKeyMap{creatingDir: true},
+		footerKeyMap{fileInfoOpen: true}, footerKeyMap{cancelling: true}, footerKeyMap{cancelling: true, confirming: true},
+		footerKeyMap{jumping: true}, footerKeyMap{creatingDir: true},
 		footerKeyMap{renaming: true}, footerKeyMap{deleting: true})
 	for _, k := range states {
 		if n := len(k.ShortHelp()); n > 5 {
