@@ -44,6 +44,7 @@ type App struct {
 	fileInfoFile model.FileInfo
 
 	cancelling *cancelDialog
+	enqueueing *conflictDialog
 
 	hostKey *hostKeyPromptMsg
 
@@ -404,6 +405,9 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if a.cancelling != nil {
 			return a.updateCancelDialog(msg), nil
 		}
+		if a.enqueueing != nil {
+			return a.updateConflictDialog(msg), nil
+		}
 
 		// A panel's own jump-to-path input, its new-directory input, its
 		// rename input, its delete confirmation, and a filter query being
@@ -714,6 +718,9 @@ func (a App) render() string {
 	if a.cancelling != nil {
 		return a.withOverlay(base, a.cancelling.View(a.width))
 	}
+	if a.enqueueing != nil {
+		return a.withOverlay(base, a.enqueueing.View(a.width))
+	}
 
 	return base
 }
@@ -844,6 +851,7 @@ func (a App) hintsView() string {
 		helpOpen:     a.helpOpen,
 		fileInfoOpen: a.fileInfoOpen,
 		hostKey:      a.hostKey != nil,
+		conflict:     conflictKeys(a.enqueueing),
 		barMode:      a.connBar.mode,
 		jumping:      jumping,
 		creatingDir:  creatingDir,
@@ -1145,33 +1153,76 @@ func (a App) handleTransfer(msg TransferMsg) (App, tea.Cmd) {
 		return a, nil
 	}
 
+	direction, dest := transfer.Upload, a.remote.files
+	if msg.SourcePanel != "Local" {
+		direction, dest = transfer.Download, a.local.files
+	}
 	var jobs []transfer.Job
-
-	if msg.SourcePanel == "Local" {
-		for _, f := range msg.Files {
-			jobs = append(jobs, transfer.Job{
-				File:       f,
-				LocalPath:  a.local.path,
-				RemotePath: a.remote.path,
-				Direction:  transfer.Upload,
-			})
-		}
-	} else {
-		for _, f := range msg.Files {
-			jobs = append(jobs, transfer.Job{
-				File:       f,
-				LocalPath:  a.local.path,
-				RemotePath: a.remote.path,
-				Direction:  transfer.Download,
-			})
-		}
+	for _, f := range msg.Files {
+		jobs = append(jobs, transfer.Job{
+			File:       f,
+			LocalPath:  a.local.path,
+			RemotePath: a.remote.path,
+			Direction:  direction,
+		})
 	}
 
+	if d, ok := newConflictDialog(jobs, dest); ok {
+		a.enqueueing = &d
+		return a, nil
+	}
+	return a.enqueue(jobs), nil
+}
+
+func (a App) enqueue(jobs []transfer.Job) App {
 	_, rows := a.manager.Enqueue(jobs)
 	for _, row := range rows {
 		a.processes = a.processes.AddTransfer(row)
 	}
-	return a, nil
+	return a
+}
+
+func (a App) updateConflictDialog(msg tea.KeyPressMsg) App {
+	d, outcome := a.enqueueing.Update(msg)
+	switch outcome {
+	case conflictStays:
+		a.enqueueing = &d
+	case conflictAbandoned:
+		a.enqueueing = nil
+		a.log = a.log.Add("Transfer abandoned: nothing was enqueued", LogInfo)
+	case conflictDone:
+		a.enqueueing = nil
+		for _, j := range d.skipped() {
+			a.log = a.log.Add("Skipped (exists): "+destPath(j), LogInfo)
+		}
+		jobs := d.jobs()
+		for _, j := range jobs {
+			if j.DestName != "" {
+				a.log = a.log.Add(fmt.Sprintf("Renamed to %s: %s", j.DestName, j.File.Name), LogInfo)
+			}
+		}
+		a = a.enqueue(jobs)
+	}
+	return a
+}
+
+// destPath is where a job writes.
+func destPath(j transfer.Job) string {
+	name := j.DestName
+	if name == "" {
+		name = j.File.Name
+	}
+	if j.Direction == transfer.Upload {
+		return path.Join(j.RemotePath, name)
+	}
+	return filepath.Join(j.LocalPath, name)
+}
+
+func conflictKeys(d *conflictDialog) []key.Binding {
+	if d == nil {
+		return nil
+	}
+	return d.keys()
 }
 
 func (a App) handleTransferDone(msg TransferDoneMsg) (App, tea.Cmd) {

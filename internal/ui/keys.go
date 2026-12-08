@@ -106,6 +106,12 @@ var (
 	keyCancelConfirm = key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "yes, cancel"))
 	keyCancelClose   = key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "close"))
 
+	// The question about entries that already exist at the destination.
+	keyConflictOverwrite = key.NewBinding(key.WithKeys("o"), key.WithHelp("o", "overwrite"))
+	keyConflictSkip      = key.NewBinding(key.WithKeys("s"), key.WithHelp("s", "skip"))
+	keyConflictRename    = key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "rename"))
+	keyConflictAbandon   = key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "abandon"))
+
 	keyHostKeyTrust  = key.NewBinding(key.WithKeys("y"), key.WithHelp("y", "trust host"))
 	keyHostKeyReject = key.NewBinding(key.WithKeys("n", "esc"), key.WithHelp("n/esc", "reject"))
 )
@@ -120,6 +126,7 @@ type footerKeyMap struct {
 	cancelling   bool
 	confirming   bool
 	hostKey      bool
+	conflict     []key.Binding
 	barMode      barMode
 	jumping      bool
 	creatingDir  bool
@@ -131,6 +138,8 @@ func (k footerKeyMap) ShortHelp() []key.Binding {
 	switch {
 	case k.hostKey:
 		return []key.Binding{keyHostKeyTrust, keyHostKeyReject}
+	case k.conflict != nil:
+		return k.conflict
 	case k.connecting:
 		return []key.Binding{keyCancelConnecting}
 	case k.helpOpen:
