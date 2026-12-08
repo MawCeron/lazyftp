@@ -7,6 +7,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-12-08
+
+FTPS fixes on top of v0.4.3. FTPS works with servers that require TLS session resumption, such as
+vsftpd and FileZilla Server, and port 990 now speaks implicit TLS. When a certificate is rejected,
+the error says so. The dependencies are updated.
+
 ### Fixed
 
 - FTPS data connections now resume the control connection's TLS session. Each one used to start
@@ -509,7 +515,8 @@ First working release.
 - Keyboard navigation, vim-style keys and arrows.
 - A hints bar reflecting the focused panel, and a panel logging transfers and connections.
 
-[Unreleased]: https://github.com/MawCeron/lazyftp/compare/v0.4.3...HEAD
+[Unreleased]: https://github.com/MawCeron/lazyftp/compare/v0.4.4...HEAD
+[0.4.4]: https://github.com/MawCeron/lazyftp/compare/v0.4.3...v0.4.4
 [0.4.3]: https://github.com/MawCeron/lazyftp/compare/v0.4.2...v0.4.3
 [0.4.2]: https://github.com/MawCeron/lazyftp/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/MawCeron/lazyftp/compare/v0.4.0...v0.4.1
