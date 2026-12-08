@@ -56,32 +56,45 @@ func (d conflictDialog) Update(msg tea.KeyPressMsg) (conflictDialog, conflictOut
 	case key.Matches(msg, keyConflictAll):
 		d.all = !d.all
 		return d, conflictStays
-	case key.Matches(msg, keyConflictOverwrite), key.Matches(msg, keyConflictSkip):
-		last := d.at
-		if d.all {
-			last = len(d.collide) - 1
-		}
-		for ; d.at <= last; d.at++ {
-			i := d.collide[d.at]
-			if key.Matches(msg, keyConflictSkip) {
-				d.dropped[i] = true
-			} else {
-				d.batch[i].OnExisting = transfer.Overwrite
-			}
-		}
-	case key.Matches(msg, keyConflictRename):
-		i := d.collide[d.at]
-		name := transfer.FreeName(d.batch[i].File.Name, func(n string) bool { return d.taken[n] })
-		d.taken[name] = true
-		d.batch[i].DestName = name
-		d.at++
-	default:
+	}
+	if !d.settle(d.collide[d.at], msg) {
 		return d, conflictStays
+	}
+	// Apply to all goes on until an entry the answer does not fit; a rename
+	// answers one entry.
+	for d.at++; d.all && d.at < len(d.collide) && !key.Matches(msg, keyConflictRename); d.at++ {
+		if !d.settle(d.collide[d.at], msg) {
+			break
+		}
 	}
 	if d.at == len(d.collide) {
 		return d, conflictDone
 	}
 	return d, conflictStays
+}
+
+// settle answers entry i, and reports false when msg is no answer for it.
+// The maps it writes are shared with the dialog's earlier copies, which App
+// drops.
+func (d conflictDialog) settle(i int, msg tea.KeyPressMsg) bool {
+	folder := d.batch[i].File.IsDir()
+	switch {
+	case key.Matches(msg, keyConflictOverwrite):
+		d.batch[i].OnExisting = transfer.Overwrite
+	case key.Matches(msg, keyConflictSkip) && folder:
+		d.batch[i].OnExisting = transfer.Skip
+	case key.Matches(msg, keyConflictSkip):
+		d.dropped[i] = true
+	case key.Matches(msg, keyConflictPerFile) && folder:
+		d.batch[i].OnExisting = transfer.Ask
+	case key.Matches(msg, keyConflictRename):
+		name := transfer.FreeName(d.batch[i].File.Name, func(n string) bool { return d.taken[n] })
+		d.taken[name] = true
+		d.batch[i].DestName = name
+	default:
+		return false
+	}
+	return true
 }
 
 // jobs is the batch as answered, in its original order, without the skipped
@@ -109,9 +122,13 @@ func (d conflictDialog) skipped() []transfer.Job {
 func (d conflictDialog) View(maxWidth int) string {
 	width := dialogWidth(maxWidth)
 	inner := borderInteriorWidth(width)
+	title, name := "File Exists", d.current().File.Name
+	if d.current().File.IsDir() {
+		title, name = "Folder Exists", name+"/"
+	}
 	format := "%s already exists."
 	room := inner - runewidth.StringWidth(fmt.Sprintf(format, ""))
-	body := fmt.Sprintf(format, runewidth.Truncate(printable(d.current().File.Name), room, "..."))
+	body := fmt.Sprintf(format, runewidth.Truncate(printable(name), room, "..."))
 	if left := len(d.collide) - d.at; left > 1 {
 		box := "[ ]"
 		if d.all {
@@ -119,12 +136,15 @@ func (d conflictDialog) View(maxWidth int) string {
 		}
 		body += fmt.Sprintf("\n\n%s apply to all %d", box, left)
 	}
-	return dialogBox("File Exists", body, width)
+	return dialogBox(title, body, width)
 }
 
 // keys are the answers the question takes, for the footer.
 func (d conflictDialog) keys() []key.Binding {
 	keys := []key.Binding{keyConflictOverwrite, keyConflictSkip, keyConflictRename}
+	if d.current().File.IsDir() {
+		keys = append(keys, keyConflictPerFile)
+	}
 	if len(d.collide)-d.at > 1 {
 		keys = append(keys, keyConflictAll)
 	}

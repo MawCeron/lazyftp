@@ -213,3 +213,32 @@ func TestOneCollisionOffersNoApplyToAll(t *testing.T) {
 		t.Errorf("a single collision offers apply to all:\n%s", v)
 	}
 }
+
+func dir(name string) model.FileInfo { return model.FileInfo{Name: name, Type: model.FileTypeDir} }
+
+func TestAFolderOffersFileByFile(t *testing.T) {
+	jobs := []transfer.Job{{File: dir("photos"), Direction: transfer.Upload}, {File: model.FileInfo{Name: "a.txt"}, Direction: transfer.Upload}}
+	d, _ := newConflictDialog(jobs, []model.FileInfo{dir("photos"), {Name: "a.txt"}})
+	if v := d.View(80); !strings.Contains(v, "Folder Exists") || !strings.Contains(v, "photos/ already exists") {
+		t.Errorf("the question does not name the folder:\n%s", v)
+	}
+	d, _ = answer(t, d, "f")
+	if got := d.jobs()[0].OnExisting; got != transfer.Ask {
+		t.Fatalf("photos: %v, want asked file by file", got)
+	}
+	if _, outcome := answer(t, d, "f"); outcome != conflictStays {
+		t.Fatalf("outcome %v: f answered a file", outcome)
+	}
+}
+
+func TestAFolderSkipsWhatExistsInsideIt(t *testing.T) {
+	jobs := []transfer.Job{{File: dir("photos"), Direction: transfer.Upload}}
+	for k, want := range map[string]transfer.OnExisting{"s": transfer.Skip, "o": transfer.Overwrite} {
+		d, _ := newConflictDialog(jobs, []model.FileInfo{dir("photos")})
+		d, _ = answer(t, d, k)
+		got := d.jobs()
+		if len(got) != 1 || got[0].OnExisting != want {
+			t.Errorf("%s: %+v, want the folder transferred with %v", k, got, want)
+		}
+	}
+}
