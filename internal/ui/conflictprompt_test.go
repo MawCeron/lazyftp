@@ -104,7 +104,7 @@ func TestTheFooterShowsTheConflictKeys(t *testing.T) {
 	for _, b := range (footerKeyMap{conflict: a.conflictKeys()}).ShortHelp() {
 		got = append(got, b.Help().Key+" "+b.Help().Desc)
 	}
-	want := "o overwrite, s skip, r rename, esc skip"
+	want := "o overwrite, s skip, r rename, esc skip, c cancel transfer"
 	if strings.Join(got, ", ") != want {
 		t.Fatalf("footer %q, want %q", strings.Join(got, ", "), want)
 	}
@@ -124,4 +124,41 @@ func TestTheHelpScreenKeepsItsFooterOverAQuestion(t *testing.T) {
 	if keys := a.conflictKeys(); keys != nil {
 		t.Fatalf("the footer offers %d answers under the help screen", len(keys))
 	}
+}
+
+func TestCOpensTheCancelDialogOverAQuestion(t *testing.T) {
+	a, _ := asking(t)
+	a, _ = pressAll(a, keyMsg("c"))
+	if a.cancelling == nil {
+		t.Fatal("c did not open the cancel dialog")
+	}
+	if v := a.render(); !strings.Contains(v, "Cancel Transfer") {
+		t.Fatalf("the cancel dialog is not over the question:\n%s", v)
+	}
+	if len(a.conflicts) != 1 {
+		t.Fatalf("%d questions, want the question kept", len(a.conflicts))
+	}
+}
+
+func TestCancellingTheJobRemovesItsQuestion(t *testing.T) {
+	a, reply := asking(t)
+	a, _ = pressAll(a, keyMsg("c"), enter, enter)
+	waitUntilIdle(t, a.manager)
+	a, _ = pressAll(a, tea.WindowSizeMsg{Width: 100, Height: 30})
+	if len(a.conflicts) != 0 {
+		t.Fatalf("the question of a cancelled job is still up: %+v", a.conflicts)
+	}
+	if r, ok := replied(t, reply); ok {
+		t.Fatalf("the cancelled job got an answer %+v", r)
+	}
+}
+
+func TestTheFooterOffersToCancelTheJob(t *testing.T) {
+	a, _ := asking(t)
+	for _, b := range a.conflictKeys() {
+		if b.Help().Key == "c" {
+			return
+		}
+	}
+	t.Fatal("the footer does not offer c")
 }

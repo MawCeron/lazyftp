@@ -193,5 +193,5 @@ func conflictPromptKeys(q transfer.ConflictMsg) []key.Binding {
 	if !q.Mismatch {
 		keys = append(keys, keyConflictOverwrite)
 	}
-	return append(keys, keyConflictSkip, keyConflictRename, keyConflictEscSkip)
+	return append(keys, keyConflictSkip, keyConflictRename, keyConflictEscSkip, keyCancelTransfers)
 }

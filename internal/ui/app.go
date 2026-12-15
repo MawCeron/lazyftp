@@ -7,6 +7,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -310,6 +311,7 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	a = a.drainProtoLog()
 	a = a.refreshCancelDialog()
+	a = a.refreshConflicts()
 
 	switch msg := msg.(type) {
 
@@ -1258,6 +1260,8 @@ func (a App) answerConflict(msg tea.KeyPressMsg) App {
 		r.Answer = transfer.AnswerSkip
 	case key.Matches(msg, keyConflictRename):
 		r.Answer = transfer.AnswerRename
+	case key.Matches(msg, keyCancelTransfers):
+		return a.openCancelDialog()
 	default:
 		return a
 	}
@@ -1307,6 +1311,22 @@ func (a App) refreshCancelDialog() App {
 		return a
 	}
 	a.cancelling = &d
+	return a
+}
+
+// refreshConflicts drops the questions of jobs that ended: nobody waits for
+// their answer.
+func (a App) refreshConflicts() App {
+	if len(a.conflicts) == 0 {
+		return a
+	}
+	active := map[int64]bool{}
+	if a.manager != nil {
+		for _, j := range a.manager.Jobs() {
+			active[j.ID] = true
+		}
+	}
+	a.conflicts = slices.DeleteFunc(slices.Clone(a.conflicts), func(q transfer.ConflictMsg) bool { return !active[q.Job] })
 	return a
 }
 
