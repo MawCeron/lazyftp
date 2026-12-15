@@ -345,9 +345,8 @@ func (m *Manager) runDir(job Job) {
 	remoteDirPath := path.Join(job.RemotePath, job.destName())
 	existing := map[string]bool{}
 
-	// A single file upload overwrites an existing remote file; re-uploading a
-	// directory must merge into an existing one the same way instead of
-	// failing just because MKD/Mkdir refuses to recreate it.
+	// MKD/Mkdir refuses a directory that already exists. Uploading into one
+	// merges with it, and settle decides each file inside against OnExisting.
 	if mkErr := m.client.Mkdir(remoteDirPath); mkErr != nil {
 		if !m.remoteDirExists(job.RemotePath, job.File.Name) {
 			p.Send(shared.LogMsg{

@@ -45,8 +45,9 @@ Inside `ui`, `app.go` is the largest file in the project and the one to read fir
 model, the message dispatch, the layout arithmetic and the handlers. `panel.go` is the file
 browser used for both sides. `connectionbar.go` is the form at the top. `processes.go` and
 `log.go` are the two bottom panels. `canceldialog.go` is the list `c` opens, which reads
-`Manager.Jobs` and cancels through `Manager.Cancel`. `helpers.go` draws the borders everything
-else sits inside.
+`Manager.Jobs` and cancels through `Manager.Cancel`. `conflictdialog.go` holds the two questions
+about files that already exist: the one asked before a batch is queued, and the one a running job
+asks. `helpers.go` draws the borders everything else sits inside.
 
 Inside `client`, `client.go` declares the interface and the dial timeout, `protocol.go` holds the
 protocol type and the factory, and `ftp.go` and `sftp.go` are the two implementations. `sftp.go`
@@ -174,6 +175,27 @@ Connection attempts carry a number. `App.connectSeq` is incremented when an atte
 again when `Esc` abandons one, and the result carries the number it was started with. A result
 whose number no longer matches is dropped and its connection closed, which is what stops an
 abandoned attempt from connecting the application after the user has moved on.
+
+### When the destination exists
+
+A `transfer.Job` carries what to do when its destination exists. `OnExisting` is `Ask`,
+`Overwrite` or `Skip`, and `DestName` is the name to write under when it differs from the
+source's. The zero value is `Ask`, so a job built without a decision never overwrites.
+
+The first question is plain UI state. `handleTransfer` compares the batch with the destination
+panel's `files`, hidden files included, and if anything collides it opens a `conflictDialog` and
+queues nothing. The answers set `OnExisting` and `DestName` on each job, and a skipped file is
+left out of the batch.
+
+The second question comes from a job goroutine. Before writing each file, `Manager.settle` looks
+for it at the destination: one `List` per remote directory level, `os.Lstat` on the local side.
+This also catches a file the panel did not show because its listing was old. When the policy is
+`Ask`, the job sends a `ConflictMsg` with a buffered `Reply` channel and waits on that channel or
+on its context. `App` keeps the questions in `conflicts` and shows the oldest; answering sends on
+`Reply`, which never blocks `Update`. A question whose job has ended is dropped on the next
+`Update`, since nothing reads its channel any more. With `Reply.All`, an overwrite or a skip
+becomes the policy for the rest of the folder: the files of one folder job share the policy
+through a pointer, so the answer reaches every level below. A rename always answers one file.
 
 ### Adding to the loop
 

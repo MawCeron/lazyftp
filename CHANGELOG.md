@@ -15,6 +15,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - At most 5 transfers run at once and the rest wait, shown as `queued` in the Processes panel. A
   folder counts as one. The limit is `max_transfers` in `config.toml`, up to 10.
   ([#44](https://github.com/MawCeron/lazyftp/issues/44))
+- lazyftp asks before a transfer replaces a file that already exists at the destination. Before
+  anything is queued, you choose to overwrite it, skip it or transfer it under a numbered name
+  (`report.pdf.1`), and can give one answer to the whole batch. A folder that exists gets one
+  question, which can also ask file by file while the transfer runs. Skipped and renamed files are
+  written to the Log. ([#45](https://github.com/MawCeron/lazyftp/issues/45))
 
 ### Fixed
 

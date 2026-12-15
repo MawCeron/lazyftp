@@ -221,6 +221,19 @@ asks to confirm, a second `Enter` cancels it and `Esc` goes back. Cancelling a f
 its next file and keeps the files already done. A cancelled transfer deletes the partial file it
 left behind and shows as cancelled in the Processes panel, not as an error.
 
+When a file you transfer already exists at the destination, lazyftp asks before writing anything:
+`o` overwrites it, `s` skips it and `r` transfers it under the first free numbered name
+(`report.pdf.1`, then `report.pdf.2`). When several files in a batch exist, `a` gives the same
+answer to all of them. `Esc` abandons the batch and nothing is queued. A folder that already
+exists gets one question: overwrite or skip the files that exist inside it, ask about them one by
+one (`f`), or rename the whole folder (`photos.1`). Subfolders that exist are merged into.
+
+In one-by-one mode the transfer pauses at each file that exists while the other transfers keep
+running. There `Esc` skips the file, `a` applies the answer to the rest of the folder and `c`
+cancels the transfer. A file that appears after the panel was listed is asked about the same way.
+A file never replaces a folder of the same name, or the reverse, so only skip and rename are
+offered. Skipped and renamed files are written to the Log.
+
 A name the server sends that is not a single file name, such as `..` or one with a slash in it, is
 skipped and written to the Log, and the rest of the folder goes on. Control characters and
 bidirectional overrides in names, paths and messages are shown as `?`.
