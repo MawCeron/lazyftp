@@ -112,6 +112,7 @@ var (
 	keyConflictRename    = key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "rename"))
 	keyConflictPerFile   = key.NewBinding(key.WithKeys("f"), key.WithHelp("f", "file by file"))
 	keyConflictAll       = key.NewBinding(key.WithKeys("a"), key.WithHelp("a", "apply to all"))
+	keyConflictRest      = key.NewBinding(key.WithKeys("a"), key.WithHelp("a", "apply to folder"))
 	keyConflictEscSkip   = key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "skip"))
 	keyConflictAbandon   = key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "abandon"))
 

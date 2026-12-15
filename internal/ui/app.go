@@ -48,6 +48,9 @@ type App struct {
 	enqueueing *conflictDialog
 	// conflicts are the jobs' questions, asked one at a time, oldest first.
 	conflicts []transfer.ConflictMsg
+	// conflictAll is the "apply to the rest of this folder" box of the
+	// question on screen.
+	conflictAll bool
 
 	hostKey *hostKeyPromptMsg
 
@@ -659,7 +662,7 @@ func (a App) render() string {
 			return a.withOverlay(base, hostKeyView(*a.hostKey, a.width))
 		}
 		if len(a.conflicts) > 0 && !a.helpOpen {
-			return a.withOverlay(base, conflictPromptView(a.conflicts[0], a.width))
+			return a.withOverlay(base, conflictPromptView(a.conflicts[0], a.conflictAll, a.width))
 		}
 		if a.helpOpen {
 			// Capped to the blank canvas itself (panelH+bottomH), not the
@@ -736,7 +739,7 @@ func (a App) render() string {
 		return a.withOverlay(base, a.enqueueing.View(a.width))
 	}
 	if len(a.conflicts) > 0 {
-		return a.withOverlay(base, conflictPromptView(a.conflicts[0], a.width))
+		return a.withOverlay(base, conflictPromptView(a.conflicts[0], a.conflictAll, a.width))
 	}
 
 	return base
@@ -1252,8 +1255,11 @@ func (a App) conflictKeys() []key.Binding {
 // answerConflict answers the oldest question; any other key is swallowed.
 func (a App) answerConflict(msg tea.KeyPressMsg) App {
 	q := a.conflicts[0]
-	var r transfer.Reply
+	r := transfer.Reply{All: a.conflictAll}
 	switch {
+	case key.Matches(msg, keyConflictRest) && q.InFolder:
+		a.conflictAll = !a.conflictAll
+		return a
 	case key.Matches(msg, keyConflictOverwrite) && !q.Mismatch:
 		r.Answer = transfer.AnswerOverwrite
 	case key.Matches(msg, keyConflictSkip), key.Matches(msg, keyConflictEscSkip):
@@ -1267,6 +1273,7 @@ func (a App) answerConflict(msg tea.KeyPressMsg) App {
 	}
 	q.Reply <- r
 	a.conflicts = a.conflicts[1:]
+	a.conflictAll = false
 	return a
 }
 

@@ -162,3 +162,48 @@ func TestTheFooterOffersToCancelTheJob(t *testing.T) {
 	}
 	t.Fatal("the footer does not offer c")
 }
+
+func inFolder(t *testing.T) (App, chan transfer.Reply) {
+	t.Helper()
+	a, _, m := withHeldUpload(t)
+	a.width, a.height = 100, 30
+	reply := make(chan transfer.Reply, 1)
+	a, _ = pressAll(a, transfer.ConflictMsg{Job: m.Jobs()[0].ID, Path: "/srv/photos/a.jpg", InFolder: true, Reply: reply})
+	return a, reply
+}
+
+func TestApplyToTheRestOfTheFolderIsSentWithTheAnswer(t *testing.T) {
+	a, reply := inFolder(t)
+	if v := a.render(); !strings.Contains(v, "[ ] apply to the rest of this folder") {
+		t.Fatalf("the toggle is not shown:\n%s", v)
+	}
+	a, _ = pressAll(a, keyMsg("a"))
+	if v := a.render(); !strings.Contains(v, "[x] apply to the rest of this folder") {
+		t.Fatalf("a did not tick the toggle:\n%s", v)
+	}
+	pressAll(a, keyMsg("s"))
+	if r, ok := replied(t, reply); !ok || r.Answer != transfer.AnswerSkip || !r.All {
+		t.Fatalf("reply %+v, %v; want skip for the rest of the folder", r, ok)
+	}
+}
+
+func TestTheToggleDoesNotCarryToTheNextQuestion(t *testing.T) {
+	a, _ := inFolder(t)
+	second := make(chan transfer.Reply, 1)
+	a, _ = pressAll(a, transfer.ConflictMsg{Job: a.manager.Jobs()[0].ID, Path: "/srv/photos/b.jpg", InFolder: true, Reply: second})
+	a, _ = pressAll(a, keyMsg("a"), keyMsg("o"), keyMsg("o"))
+	if r, _ := replied(t, second); r.All {
+		t.Fatal("the second answer was sent for the whole folder")
+	}
+}
+
+func TestALooseFileOffersNoApplyToTheFolder(t *testing.T) {
+	a, reply := asking(t)
+	if v := a.render(); strings.Contains(v, "apply to") {
+		t.Errorf("a loose file offers the toggle:\n%s", v)
+	}
+	a, _ = pressAll(a, keyMsg("a"), keyMsg("o"))
+	if r, _ := replied(t, reply); r.All {
+		t.Fatal("a loose file's answer was sent for a folder")
+	}
+}
