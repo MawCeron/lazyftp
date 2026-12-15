@@ -45,6 +45,8 @@ type App struct {
 
 	cancelling *cancelDialog
 	enqueueing *conflictDialog
+	// conflicts are the jobs' questions, asked one at a time, oldest first.
+	conflicts []transfer.ConflictMsg
 
 	hostKey *hostKeyPromptMsg
 
@@ -408,6 +410,9 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if a.enqueueing != nil {
 			return a.updateConflictDialog(msg), nil
 		}
+		if len(a.conflicts) > 0 {
+			return a.answerConflict(msg), nil
+		}
 
 		// A panel's own jump-to-path input, its new-directory input, its
 		// rename input, its delete confirmation, and a filter query being
@@ -540,6 +545,10 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.hostKey = &msg
 		return a, nil
 
+	case transfer.ConflictMsg:
+		a.conflicts = append(a.conflicts, msg)
+		return a, nil
+
 	case connectedMsg:
 		return a.handleConnected(msg)
 
@@ -647,6 +656,9 @@ func (a App) render() string {
 		if a.hostKey != nil {
 			return a.withOverlay(base, hostKeyView(*a.hostKey, a.width))
 		}
+		if len(a.conflicts) > 0 && !a.helpOpen {
+			return a.withOverlay(base, conflictPromptView(a.conflicts[0], a.width))
+		}
 		if a.helpOpen {
 			// Capped to the blank canvas itself (panelH+bottomH), not the
 			// full height: the status line above it and the hints below
@@ -720,6 +732,9 @@ func (a App) render() string {
 	}
 	if a.enqueueing != nil {
 		return a.withOverlay(base, a.enqueueing.View(a.width))
+	}
+	if len(a.conflicts) > 0 {
+		return a.withOverlay(base, conflictPromptView(a.conflicts[0], a.width))
 	}
 
 	return base
@@ -851,7 +866,7 @@ func (a App) hintsView() string {
 		helpOpen:     a.helpOpen,
 		fileInfoOpen: a.fileInfoOpen,
 		hostKey:      a.hostKey != nil,
-		conflict:     conflictKeys(a.enqueueing),
+		conflict:     a.conflictKeys(),
 		barMode:      a.connBar.mode,
 		jumping:      jumping,
 		creatingDir:  creatingDir,
@@ -1218,11 +1233,37 @@ func destPath(j transfer.Job) string {
 	return filepath.Join(j.LocalPath, name)
 }
 
-func conflictKeys(d *conflictDialog) []key.Binding {
-	if d == nil {
+// conflictKeys are the answers the question on screen takes, for the footer.
+// A dialog over the question keeps its own footer.
+func (a App) conflictKeys() []key.Binding {
+	switch {
+	case a.cancelling != nil, a.helpOpen, a.fileInfoOpen:
 		return nil
+	case a.enqueueing != nil:
+		return a.enqueueing.keys()
+	case len(a.conflicts) > 0:
+		return conflictPromptKeys(a.conflicts[0])
 	}
-	return d.keys()
+	return nil
+}
+
+// answerConflict answers the oldest question; any other key is swallowed.
+func (a App) answerConflict(msg tea.KeyPressMsg) App {
+	q := a.conflicts[0]
+	var r transfer.Reply
+	switch {
+	case key.Matches(msg, keyConflictOverwrite) && !q.Mismatch:
+		r.Answer = transfer.AnswerOverwrite
+	case key.Matches(msg, keyConflictSkip), key.Matches(msg, keyConflictEscSkip):
+		r.Answer = transfer.AnswerSkip
+	case key.Matches(msg, keyConflictRename):
+		r.Answer = transfer.AnswerRename
+	default:
+		return a
+	}
+	q.Reply <- r
+	a.conflicts = a.conflicts[1:]
+	return a
 }
 
 func (a App) handleTransferDone(msg TransferDoneMsg) (App, tea.Cmd) {

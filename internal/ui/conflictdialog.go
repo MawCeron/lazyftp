@@ -168,3 +168,30 @@ func (d conflictDialog) keys() []key.Binding {
 	}
 	return append(keys, keyConflictAbandon)
 }
+
+// conflictPromptView is a job's question about what is already at q.Path.
+func conflictPromptView(q transfer.ConflictMsg, maxWidth int) string {
+	width := dialogWidth(maxWidth)
+	inner := borderInteriorWidth(width)
+	title := "File Exists"
+	if q.Dir {
+		title = "Folder Exists"
+	}
+	format := "%s already exists."
+	switch {
+	case q.Mismatch && q.Dir:
+		format = "%s: a folder by that name is in the way."
+	case q.Mismatch:
+		format = "%s: a file by that name is in the way."
+	}
+	room := inner - runewidth.StringWidth(fmt.Sprintf(format, ""))
+	return dialogBox(title, fmt.Sprintf(format, runewidth.Truncate(printable(q.Path), room, "...")), width)
+}
+
+func conflictPromptKeys(q transfer.ConflictMsg) []key.Binding {
+	var keys []key.Binding
+	if !q.Mismatch {
+		keys = append(keys, keyConflictOverwrite)
+	}
+	return append(keys, keyConflictSkip, keyConflictRename, keyConflictEscSkip)
+}

@@ -1,0 +1,127 @@
+package ui
+
+import (
+	"strings"
+	"testing"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/MawCeron/lazyftp/internal/transfer"
+)
+
+// asking is an app whose held upload asks about /srv/big.bin.
+func asking(t *testing.T) (App, chan transfer.Reply) {
+	t.Helper()
+	a, _, m := withHeldUpload(t)
+	a.width, a.height = 100, 30
+	reply := make(chan transfer.Reply, 1)
+	a, _ = pressAll(a, transfer.ConflictMsg{Job: m.Jobs()[0].ID, Path: "/srv/big.bin", Reply: reply})
+	return a, reply
+}
+
+func replied(t *testing.T, reply chan transfer.Reply) (transfer.Reply, bool) {
+	t.Helper()
+	select {
+	case r := <-reply:
+		return r, true
+	default:
+		return transfer.Reply{}, false
+	}
+}
+
+func TestAJobQuestionShowsOverThePanels(t *testing.T) {
+	a, _ := asking(t)
+	if v := a.render(); !strings.Contains(v, "File Exists") || !strings.Contains(v, "/srv/big.bin already exists") {
+		t.Fatalf("the question is not shown:\n%s", v)
+	}
+}
+
+func TestQuestionsFromTwoJobsAreAskedOneAtATime(t *testing.T) {
+	a, first := asking(t)
+	second := make(chan transfer.Reply, 1)
+	a, _ = pressAll(a, transfer.ConflictMsg{Job: a.manager.Jobs()[0].ID, Path: "/srv/other.bin", Reply: second})
+	if v := a.render(); strings.Contains(v, "other.bin") {
+		t.Fatalf("the second question shows before the first is answered:\n%s", v)
+	}
+
+	a, _ = pressAll(a, keyMsg("o"))
+	if r, ok := replied(t, first); !ok || r.Answer != transfer.AnswerOverwrite {
+		t.Fatalf("first reply %+v, %v; want overwrite", r, ok)
+	}
+	if v := a.render(); !strings.Contains(v, "other.bin") {
+		t.Fatalf("the second question did not follow:\n%s", v)
+	}
+	a, _ = pressAll(a, keyMsg("r"))
+	if r, ok := replied(t, second); !ok || r.Answer != transfer.AnswerRename {
+		t.Fatalf("second reply %+v, %v; want rename", r, ok)
+	}
+	if len(a.conflicts) != 0 {
+		t.Fatalf("questions left: %+v", a.conflicts)
+	}
+}
+
+func TestEscInAJobQuestionSkipsTheFile(t *testing.T) {
+	a, reply := asking(t)
+	pressAll(a, esc)
+	if r, ok := replied(t, reply); !ok || r.Answer != transfer.AnswerSkip {
+		t.Fatalf("reply %+v, %v; want skip", r, ok)
+	}
+}
+
+func TestAMismatchCannotBeOverwritten(t *testing.T) {
+	a, _, m := withHeldUpload(t)
+	a.width, a.height = 100, 30
+	reply := make(chan transfer.Reply, 1)
+	a, _ = pressAll(a, transfer.ConflictMsg{Job: m.Jobs()[0].ID, Path: "/srv/big.bin", Dir: true, Mismatch: true, Reply: reply})
+	if v := a.render(); !strings.Contains(v, "a folder by that name is in the way") {
+		t.Errorf("the question does not say a folder is in the way:\n%s", v)
+	}
+	pressAll(a, keyMsg("o"))
+	if r, ok := replied(t, reply); ok {
+		t.Fatalf("o answered %+v", r)
+	}
+}
+
+func TestKeysDoNotLeakPastAJobQuestion(t *testing.T) {
+	a, reply := asking(t)
+	focus := a.focus
+	for _, k := range []tea.KeyPressMsg{keyMsg("q"), keyMsg("U"), tab} {
+		var cmd tea.Cmd
+		if a, cmd = pressAll(a, k); cmd != nil {
+			t.Errorf("%q returned a command", k.String())
+		}
+	}
+	if a.focus != focus || len(a.conflicts) != 1 {
+		t.Fatalf("focus %v, %d questions: a key went past the question", a.focus, len(a.conflicts))
+	}
+	if r, ok := replied(t, reply); ok {
+		t.Fatalf("a stray key answered %+v", r)
+	}
+}
+
+func TestTheFooterShowsTheConflictKeys(t *testing.T) {
+	a, _ := asking(t)
+	var got []string
+	for _, b := range (footerKeyMap{conflict: a.conflictKeys()}).ShortHelp() {
+		got = append(got, b.Help().Key+" "+b.Help().Desc)
+	}
+	want := "o overwrite, s skip, r rename, esc skip"
+	if strings.Join(got, ", ") != want {
+		t.Fatalf("footer %q, want %q", strings.Join(got, ", "), want)
+	}
+}
+
+func TestAJobQuestionShowsOverTheConnectionDialog(t *testing.T) {
+	a, _ := asking(t)
+	a.focus = focusConnectionBar
+	if v := a.render(); !strings.Contains(v, "/srv/big.bin already exists") {
+		t.Fatalf("the question is hidden behind the dialog:\n%s", v)
+	}
+}
+
+func TestTheHelpScreenKeepsItsFooterOverAQuestion(t *testing.T) {
+	a, _ := asking(t)
+	a.helpOpen = true
+	if keys := a.conflictKeys(); keys != nil {
+		t.Fatalf("the footer offers %d answers under the help screen", len(keys))
+	}
+}
