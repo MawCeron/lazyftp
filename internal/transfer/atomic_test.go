@@ -101,3 +101,14 @@ func TestADotFileDownloadLandsUnderItsName(t *testing.T) {
 	}
 	gone(t, filepath.Join(job.LocalPath, "..bashrc.part"))
 }
+
+func TestAReplacedFileKeepsItsPermissions(t *testing.T) {
+	m, job := overwriting(t, &writingClient{})
+	file := filepath.Join(job.LocalPath, "report.pdf")
+	os.Chmod(file, 0o600)
+	m.run(job)
+	info, err := os.Stat(file)
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("report.pdf mode %v (%v), want 0600", info.Mode().Perm(), err)
+	}
+}

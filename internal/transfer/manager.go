@@ -557,6 +557,11 @@ func (m *Manager) discardPartial(p *tea.Program, job Job) {
 
 // place moves a finished part to the destination, replacing what is there.
 func (m *Manager) place(job Job) error {
+	if info, err := os.Stat(job.destPath()); err == nil {
+		if err := os.Chmod(job.partPath(), info.Mode().Perm()); err != nil {
+			return err
+		}
+	}
 	return os.Rename(job.partPath(), job.destPath())
 }
 
