@@ -558,8 +558,9 @@ func (m *Manager) discardPartial(p *tea.Program, job Job) {
 
 // expectedSize is the size a finished transfer must have moved, and whether
 // there is one to check. The panel's listing may be old, so an upload asks the
-// local file as it is now, through any link; a symlink a server listed reports
-// the link's size, so it is not checked.
+// local file as it is now, through any link, and a download lists its
+// directory again. A symlink a server listed reports the link's size, so it is
+// not checked.
 func (m *Manager) expectedSize(job Job) (int64, bool) {
 	if job.Direction == Upload {
 		info, err := os.Stat(filepath.Join(job.LocalPath, job.File.Name))
@@ -568,7 +569,17 @@ func (m *Manager) expectedSize(job Job) (int64, bool) {
 		}
 		return info.Size(), info.Mode().IsRegular()
 	}
-	return job.File.Size, job.File.Type == model.FileTypeFile
+	file := job.File
+	if job.policy == nil {
+		// A folder walk listed its files moments ago; a lone file was listed
+		// whenever the panel last was.
+		if entries, err := m.client.List(job.RemotePath); err == nil {
+			if i := slices.IndexFunc(entries, func(e model.FileInfo) bool { return e.Name == file.Name }); i >= 0 {
+				file = entries[i]
+			}
+		}
+	}
+	return file.Size, file.Type == model.FileTypeFile
 }
 
 // movedNot is a finished upload that could not be moved into place: its part

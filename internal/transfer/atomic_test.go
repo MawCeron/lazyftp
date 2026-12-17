@@ -276,3 +276,23 @@ func TestAFolderWithASymlinkToAFileUploads(t *testing.T) {
 	m.runDir(Job{File: model.FileInfo{Name: "site", Type: model.FileTypeDir}, LocalPath: local, RemotePath: "/srv", Direction: Upload})
 	waitFor(t, msgs, isDone)
 }
+
+// grownClient serves a report.pdf that grew to 25 bytes after the panel
+// listed it.
+type grownClient struct{ dirClient }
+
+func (c *grownClient) Download(_ context.Context, _, localPath string, progress func(int64)) error {
+	os.WriteFile(localPath, []byte("grew after it was listed"), 0o644)
+	progress(25)
+	return nil
+}
+
+func TestAFileThatGrewAfterTheListingDownloadsWhole(t *testing.T) {
+	c := &grownClient{dirClient{tree: map[string][]model.FileInfo{"/pub": {{Name: "report.pdf", Size: 25}}}}}
+	p, msgs := startRecordingProgram(t)
+	m, job := overwriting(t, c)
+	m.program = func() *tea.Program { return p }
+	job.File.Size = 3
+	m.run(job)
+	waitFor(t, msgs, isDone)
+}
