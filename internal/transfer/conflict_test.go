@@ -199,3 +199,24 @@ func TestASingleFileIsNotAskedAboutAFolder(t *testing.T) {
 	q.Reply <- Reply{Answer: AnswerSkip}
 	<-done
 }
+
+func TestARenamedFileIsNotOverwrittenByTheNextOne(t *testing.T) {
+	local := t.TempDir()
+	os.Mkdir(filepath.Join(local, "photos"), 0o755)
+	os.WriteFile(filepath.Join(local, "photos", "a.jpg"), []byte("old"), 0o644)
+	remote := []model.FileInfo{{Name: "a.jpg"}, {Name: "a.jpg.1"}}
+	down := &writingClient{dirClient{tree: map[string][]model.FileInfo{"/pub/photos": remote}}}
+	p, msgs := startRecordingProgram(t)
+	m := NewManager(down, func() *tea.Program { return p }, 5)
+	job := Job{File: model.FileInfo{Name: "photos", Type: model.FileTypeDir}, LocalPath: local, RemotePath: "/pub", Direction: Download}
+	done := make(chan struct{})
+	go func() { m.runDirDownload(job); close(done) }()
+
+	askedAbout(t, msgs).Reply <- Reply{Answer: AnswerRename}
+	q := askedAbout(t, msgs)
+	if q.Path != filepath.Join(local, "photos", "a.jpg.1") {
+		t.Fatalf("asked about %s, want a.jpg.1", q.Path)
+	}
+	q.Reply <- Reply{Answer: AnswerSkip}
+	<-done
+}

@@ -158,6 +158,10 @@ func (m *Manager) settle(p *tea.Program, job Job) (Job, bool) {
 	case answer == AnswerRename:
 		original := job.destName()
 		job.DestName = FreeName(original, func(n string) bool { taken, _ := look(n); return taken })
+		if job.existing != nil {
+			// The level was listed once: its later files must see the new name.
+			job.existing[job.DestName] = job.File.IsDir()
+		}
 		p.Send(shared.LogMsg{Message: fmt.Sprintf("Renamed to %s: %s", job.DestName, original), Level: shared.LogInfo})
 		return job, true
 	}
