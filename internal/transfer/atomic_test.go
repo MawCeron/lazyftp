@@ -121,6 +121,7 @@ type renameClient struct {
 	renamed   [][2]string
 	deleted   []string
 	renameErr []error
+	onDelete  func()
 }
 
 func (c *renameClient) Rename(from, to string) error {
@@ -135,6 +136,9 @@ func (c *renameClient) Rename(from, to string) error {
 
 func (c *renameClient) Delete(p string, _ bool) error {
 	c.deleted = append(c.deleted, p)
+	if c.onDelete != nil {
+		c.onDelete()
+	}
 	return nil
 }
 
@@ -236,4 +240,17 @@ func TestASymlinkIsNotSizeChecked(t *testing.T) {
 	job.File.Size, job.File.Type = 5, model.FileTypeSymlink
 	m.run(job)
 	waitFor(t, msgs, isDone)
+}
+
+func TestCancellingWhileTheOriginalIsReplacedKeepsThePart(t *testing.T) {
+	denied := errors.New("permission denied")
+	ctx, cancel := context.WithCancel(context.Background())
+	c := &renameClient{renameErr: []error{denied, denied}, onDelete: cancel}
+	m, job, msgs := uploading(t, c)
+	job.ctx = ctx
+	m.run(job)
+	waitFor(t, msgs, isLogWithPrefix("Could not move /srv/report.pdf into place"))
+	if len(c.deleted) != 1 || c.deleted[0] != "/srv/report.pdf" {
+		t.Errorf("deleted %v, want only [/srv/report.pdf]", c.deleted)
+	}
 }

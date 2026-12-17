@@ -662,15 +662,7 @@ func (m *Manager) run(job Job) {
 	}
 
 	if err != nil {
-		if job.context().Err() != nil {
-			m.discardPartial(p, job)
-			p.Send(shared.TransferCancelledMsg{ID: id, Filename: filename})
-			p.Send(shared.LogMsg{
-				Message: fmt.Sprintf("Cancelled transfer: %s", filename),
-				Level:   shared.LogInfo,
-			})
-			return
-		}
+		// Checked before a cancel: the part may be the only copy left.
 		var kept movedNot
 		if errors.As(err, &kept) {
 			err = kept.error
@@ -678,6 +670,15 @@ func (m *Manager) run(job Job) {
 			p.Send(shared.LogMsg{
 				Message: fmt.Sprintf("Could not move %s into place: %v. The new file is kept as %s", job.destPath(), err, job.partPath()),
 				Level:   shared.LogError,
+			})
+			return
+		}
+		if job.context().Err() != nil {
+			m.discardPartial(p, job)
+			p.Send(shared.TransferCancelledMsg{ID: id, Filename: filename})
+			p.Send(shared.LogMsg{
+				Message: fmt.Sprintf("Cancelled transfer: %s", filename),
+				Level:   shared.LogInfo,
 			})
 			return
 		}
