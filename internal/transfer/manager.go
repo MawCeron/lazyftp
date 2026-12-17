@@ -535,25 +535,29 @@ func (m *Manager) acceptName(p *tea.Program, name string) bool {
 	return false
 }
 
-// discardPartial removes what a cancelled transfer left on the side it was
-// writing to, so a half-written file cannot pass for a complete one.
+// discardPartial removes the part a transfer that did not finish left behind.
 func (m *Manager) discardPartial(p *tea.Program, job Job) {
 	var err error
 	switch job.Direction {
 	case Upload:
 		err = m.client.Delete(job.destPath(), false)
 	case Download:
-		err = os.Remove(job.destPath())
+		err = os.Remove(job.partPath())
 		if os.IsNotExist(err) {
 			err = nil
 		}
 	}
 	if err != nil {
 		p.Send(shared.LogMsg{
-			Message: fmt.Sprintf("Could not remove the partial file %s: %v", job.destName(), err),
+			Message: fmt.Sprintf("Could not remove the partial file %s: %v", filepath.Base(job.partPath()), err),
 			Level:   shared.LogError,
 		})
 	}
+}
+
+// place moves a finished part to the destination, replacing what is there.
+func (m *Manager) place(job Job) error {
+	return os.Rename(job.partPath(), job.destPath())
 }
 
 func (m *Manager) run(job Job) {
@@ -621,7 +625,10 @@ func (m *Manager) run(job Job) {
 	case Upload:
 		err = m.client.Upload(job.context(), filepath.Join(job.LocalPath, filename), job.destPath(), progress)
 	case Download:
-		err = m.client.Download(job.context(), path.Join(job.RemotePath, filename), job.destPath(), progress)
+		err = m.client.Download(job.context(), path.Join(job.RemotePath, filename), job.partPath(), progress)
+	}
+	if err == nil && job.Direction == Download {
+		err = m.place(job)
 	}
 
 	if err != nil {
@@ -633,6 +640,9 @@ func (m *Manager) run(job Job) {
 				Level:   shared.LogInfo,
 			})
 			return
+		}
+		if job.Direction == Download {
+			m.discardPartial(p, job)
 		}
 		p.Send(shared.TransferErrorMsg{
 			ID:       id,

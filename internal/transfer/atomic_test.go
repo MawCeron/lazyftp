@@ -1,0 +1,103 @@
+package transfer
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/MawCeron/lazyftp/internal/client"
+	"github.com/MawCeron/lazyftp/internal/model"
+)
+
+// halfClient writes part of a download and then loses the connection.
+type halfClient struct{ dirClient }
+
+func (c *halfClient) Download(_ context.Context, _, localPath string, _ func(int64)) error {
+	os.WriteFile(localPath, []byte("half"), 0o644)
+	return errors.New("connection reset")
+}
+
+func gone(t *testing.T, file string) {
+	t.Helper()
+	if _, err := os.Stat(file); !os.IsNotExist(err) {
+		t.Errorf("%s is still there: %v", filepath.Base(file), err)
+	}
+}
+
+func overwriting(t *testing.T, c client.Client) (*Manager, Job) {
+	t.Helper()
+	m, job, _ := existingDownload(t)
+	p := m.program
+	m = NewManager(c, p, 5)
+	job.OnExisting = Overwrite
+	return m, job
+}
+
+func TestAnInterruptedDownloadKeepsTheOriginal(t *testing.T) {
+	m, job := overwriting(t, &halfClient{})
+	m.run(job)
+	if got := contents(t, filepath.Join(job.LocalPath, "report.pdf")); got != "old" {
+		t.Errorf("report.pdf reads %q, want the old contents", got)
+	}
+	gone(t, filepath.Join(job.LocalPath, ".report.pdf.part"))
+}
+
+func TestADownloadLandsUnderItsFinalName(t *testing.T) {
+	c := &writingClient{}
+	m, job := overwriting(t, c)
+	m.run(job)
+	if got := contents(t, filepath.Join(job.LocalPath, "report.pdf")); got != "new" {
+		t.Errorf("report.pdf reads %q, want the new contents", got)
+	}
+	gone(t, filepath.Join(job.LocalPath, ".report.pdf.part"))
+	if want := filepath.Join(job.LocalPath, ".report.pdf.part"); len(c.wrote) != 1 || c.wrote[0] != want {
+		t.Errorf("wrote to %v, want [%s]", c.wrote, want)
+	}
+}
+
+func TestACancelledOverwriteKeepsTheOriginal(t *testing.T) {
+	p, msgs := startRecordingProgram(t)
+	c := &partialClient{written: make(chan struct{})}
+	m := NewManager(c, func() *tea.Program { return p }, 5)
+	local := t.TempDir()
+	os.WriteFile(filepath.Join(local, "big.iso"), []byte("old"), 0o644)
+
+	id := enqueue(m, []Job{{File: model.FileInfo{Name: "big.iso"}, LocalPath: local, RemotePath: "/pub", Direction: Download, OnExisting: Overwrite}})[0]
+	<-c.written
+	m.Cancel(id)
+	waitFor(t, msgs, isCancelled)
+
+	if got := contents(t, filepath.Join(local, "big.iso")); got != "old" {
+		t.Errorf("big.iso reads %q, want the old contents", got)
+	}
+	gone(t, filepath.Join(local, ".big.iso.part"))
+}
+
+func TestARenamedDownloadUsesItsNewNameForThePart(t *testing.T) {
+	c := &writingClient{}
+	m, job := overwriting(t, c)
+	job.DestName = "report.pdf.1"
+	m.run(job)
+	if want := filepath.Join(job.LocalPath, ".report.pdf.1.part"); len(c.wrote) != 1 || c.wrote[0] != want {
+		t.Errorf("wrote to %v, want [%s]", c.wrote, want)
+	}
+	if got := contents(t, filepath.Join(job.LocalPath, "report.pdf")); got != "old" {
+		t.Errorf("report.pdf reads %q, want it untouched", got)
+	}
+	if got := contents(t, filepath.Join(job.LocalPath, "report.pdf.1")); got != "new" {
+		t.Errorf("report.pdf.1 reads %q", got)
+	}
+}
+
+func TestADotFileDownloadLandsUnderItsName(t *testing.T) {
+	m, job := overwriting(t, &writingClient{})
+	job.File.Name = ".bashrc"
+	m.run(job)
+	if got := contents(t, filepath.Join(job.LocalPath, ".bashrc")); got != "new" {
+		t.Errorf(".bashrc reads %q", got)
+	}
+	gone(t, filepath.Join(job.LocalPath, "..bashrc.part"))
+}

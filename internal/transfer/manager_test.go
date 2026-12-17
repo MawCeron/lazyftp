@@ -356,9 +356,8 @@ func TestACancelledDownloadLeavesNoPartialFile(t *testing.T) {
 	m.Cancel(id)
 	waitFor(t, msgs, isCancelled)
 
-	if _, err := os.Stat(filepath.Join(local, "big.iso")); !os.IsNotExist(err) {
-		t.Errorf("the partial download is still there: %v", err)
-	}
+	gone(t, filepath.Join(local, ".big.iso.part"))
+	gone(t, filepath.Join(local, "big.iso"))
 }
 
 func TestACancelledUploadDeletesTheRemotePartial(t *testing.T) {

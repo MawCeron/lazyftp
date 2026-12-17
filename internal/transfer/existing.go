@@ -45,6 +45,16 @@ func (j Job) destPath() string {
 	return path.Join(j.RemotePath, j.destName())
 }
 
+// partPath is the hidden sibling a transfer writes to before it is moved to
+// destPath, so a transfer cut short never stands in for the file it replaces.
+func (j Job) partPath() string {
+	part := "." + j.destName() + ".part"
+	if j.Direction == Download {
+		return filepath.Join(j.LocalPath, part)
+	}
+	return path.Join(j.RemotePath, part)
+}
+
 // listing maps each entry's name to whether it is a folder.
 func listing(entries []model.FileInfo) map[string]bool {
 	names := make(map[string]bool, len(entries))

@@ -11,11 +11,16 @@ import (
 	"github.com/MawCeron/lazyftp/internal/model"
 )
 
-// writingClient downloads "new" into whatever local file it is given.
-type writingClient struct{ dirClient }
+// writingClient downloads "new" into whatever local file it is given, and
+// records which.
+type writingClient struct {
+	dirClient
+	wrote []string
+}
 
 func (c *writingClient) Download(_ context.Context, remotePath, localPath string, _ func(int64)) error {
 	c.downloaded = append(c.downloaded, remotePath)
+	c.wrote = append(c.wrote, localPath)
 	return os.WriteFile(localPath, []byte("new"), 0o644)
 }
 
@@ -102,7 +107,7 @@ func TestARenamedFolderIsCreatedUnderItsNewName(t *testing.T) {
 	}
 
 	local := t.TempDir()
-	down := &writingClient{dirClient{tree: map[string][]model.FileInfo{"/pub/photos": {{Name: "a.jpg"}}}}}
+	down := &writingClient{dirClient: dirClient{tree: map[string][]model.FileInfo{"/pub/photos": {{Name: "a.jpg"}}}}}
 	m = NewManager(down, func() *tea.Program { return startHeadlessProgram(t) }, 5)
 	m.runDirDownload(Job{File: model.FileInfo{Name: "photos", Type: model.FileTypeDir}, DestName: "photos.1", LocalPath: local, RemotePath: "/pub", Direction: Download})
 	if got := contents(t, filepath.Join(local, "photos.1", "a.jpg")); got != "new" {
@@ -114,7 +119,7 @@ func TestAFolderSkipsTheFilesThatExistInside(t *testing.T) {
 	local := t.TempDir()
 	os.Mkdir(filepath.Join(local, "photos"), 0o755)
 	os.WriteFile(filepath.Join(local, "photos", "a.jpg"), []byte("old"), 0o644)
-	down := &writingClient{dirClient{tree: map[string][]model.FileInfo{"/pub/photos": {{Name: "a.jpg"}, {Name: "b.jpg"}}}}}
+	down := &writingClient{dirClient: dirClient{tree: map[string][]model.FileInfo{"/pub/photos": {{Name: "a.jpg"}, {Name: "b.jpg"}}}}}
 	m := NewManager(down, func() *tea.Program { return startHeadlessProgram(t) }, 5)
 	m.runDirDownload(Job{File: model.FileInfo{Name: "photos", Type: model.FileTypeDir}, LocalPath: local, RemotePath: "/pub", Direction: Download, OnExisting: Skip})
 	if got := contents(t, filepath.Join(local, "photos", "a.jpg")); got != "old" {
@@ -143,9 +148,8 @@ func TestACancelledRenamedTransferRemovesItsOwnPartialFile(t *testing.T) {
 	m.Cancel(id)
 	waitFor(t, msgs, isCancelled)
 
-	if _, err := os.Stat(filepath.Join(local, "big.iso.1")); !os.IsNotExist(err) {
-		t.Errorf("the partial big.iso.1 is still there: %v", err)
-	}
+	gone(t, filepath.Join(local, ".big.iso.1.part"))
+	gone(t, filepath.Join(local, "big.iso.1"))
 	if got := contents(t, filepath.Join(local, "big.iso")); got != "old" {
 		t.Errorf("big.iso reads %q, want it untouched", got)
 	}

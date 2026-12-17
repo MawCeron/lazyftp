@@ -103,7 +103,7 @@ func TestAFileInTheWayOfAFolderIsNeverOverwritten(t *testing.T) {
 func TestAFolderInTheWayOfAFileCanBeRenamed(t *testing.T) {
 	local := t.TempDir()
 	os.WriteFile(filepath.Join(local, "photos"), []byte("old"), 0o644)
-	down := &writingClient{dirClient{tree: map[string][]model.FileInfo{"/pub/photos": {{Name: "a.jpg"}}}}}
+	down := &writingClient{dirClient: dirClient{tree: map[string][]model.FileInfo{"/pub/photos": {{Name: "a.jpg"}}}}}
 	p, msgs := startRecordingProgram(t)
 	m := NewManager(down, func() *tea.Program { return p }, 5)
 	done := make(chan struct{})
@@ -148,7 +148,7 @@ func threeExisting(t *testing.T) (*Manager, Job, <-chan tea.Msg) {
 		os.WriteFile(filepath.Join(local, "photos", name), []byte("old"), 0o644)
 		remote = append(remote, model.FileInfo{Name: name})
 	}
-	down := &writingClient{dirClient{tree: map[string][]model.FileInfo{"/pub/photos": remote}}}
+	down := &writingClient{dirClient: dirClient{tree: map[string][]model.FileInfo{"/pub/photos": remote}}}
 	p, msgs := startRecordingProgram(t)
 	m := NewManager(down, func() *tea.Program { return p }, 5)
 	return m, Job{File: model.FileInfo{Name: "photos", Type: model.FileTypeDir}, LocalPath: local, RemotePath: "/pub", Direction: Download}, msgs
@@ -205,7 +205,7 @@ func TestARenamedFileIsNotOverwrittenByTheNextOne(t *testing.T) {
 	os.Mkdir(filepath.Join(local, "photos"), 0o755)
 	os.WriteFile(filepath.Join(local, "photos", "a.jpg"), []byte("old"), 0o644)
 	remote := []model.FileInfo{{Name: "a.jpg"}, {Name: "a.jpg.1"}}
-	down := &writingClient{dirClient{tree: map[string][]model.FileInfo{"/pub/photos": remote}}}
+	down := &writingClient{dirClient: dirClient{tree: map[string][]model.FileInfo{"/pub/photos": remote}}}
 	p, msgs := startRecordingProgram(t)
 	m := NewManager(down, func() *tea.Program { return p }, 5)
 	job := Job{File: model.FileInfo{Name: "photos", Type: model.FileTypeDir}, LocalPath: local, RemotePath: "/pub", Direction: Download}
