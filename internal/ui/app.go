@@ -1333,7 +1333,12 @@ func (a App) refreshConflicts() App {
 			active[j.ID] = true
 		}
 	}
+	head := a.conflicts[0].Reply
 	a.conflicts = slices.DeleteFunc(slices.Clone(a.conflicts), func(q transfer.ConflictMsg) bool { return !active[q.Job] })
+	if len(a.conflicts) == 0 || a.conflicts[0].Reply != head {
+		// The box belonged to the question that is gone.
+		a.conflictAll = false
+	}
 	return a
 }
 

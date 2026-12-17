@@ -1,10 +1,13 @@
 package ui
 
 import (
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/MawCeron/lazyftp/internal/model"
 	"github.com/MawCeron/lazyftp/internal/transfer"
 )
 
@@ -205,5 +208,22 @@ func TestALooseFileOffersNoApplyToTheFolder(t *testing.T) {
 	a, _ = pressAll(a, keyMsg("a"), keyMsg("o"))
 	if r, _ := replied(t, reply); r.All {
 		t.Fatal("a loose file's answer was sent for a folder")
+	}
+}
+
+func TestTheToggleDoesNotPassToAnotherJobsQuestion(t *testing.T) {
+	a, _ := inFolder(t)
+	first := a.manager.Jobs()[0].ID
+	a.manager.Enqueue([]transfer.Job{{File: model.FileInfo{Name: "other.bin"}, LocalPath: t.TempDir(), RemotePath: "/", Direction: transfer.Upload}})
+	second := make(chan transfer.Reply, 1)
+	a, _ = pressAll(a, transfer.ConflictMsg{Job: a.manager.Jobs()[1].ID, Path: "/srv/docs/b.txt", InFolder: true, Reply: second}, keyMsg("a"))
+
+	a.manager.Cancel(first)
+	for slices.ContainsFunc(a.manager.Jobs(), func(j transfer.ActiveJob) bool { return j.ID == first }) {
+		time.Sleep(time.Millisecond)
+	}
+	a, _ = pressAll(a, tea.WindowSizeMsg{Width: 100, Height: 30}, keyMsg("o"))
+	if r, ok := replied(t, second); !ok || r.All {
+		t.Fatalf("reply %+v, %v; want an overwrite for b.txt alone", r, ok)
 	}
 }
