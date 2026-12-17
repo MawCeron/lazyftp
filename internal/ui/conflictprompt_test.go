@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -226,4 +227,14 @@ func TestTheToggleDoesNotPassToAnotherJobsQuestion(t *testing.T) {
 	if r, ok := replied(t, second); !ok || r.All {
 		t.Fatalf("reply %+v, %v; want an overwrite for b.txt alone", r, ok)
 	}
+}
+
+func TestLosingTheConnectionCancelsAJobThatAsks(t *testing.T) {
+	a, _ := asking(t)
+	m := a.manager
+	a, _ = pressAll(a, sessionMsg{client: a.client, err: errors.New("connection refused")})
+	if len(a.conflicts) != 0 {
+		t.Fatalf("the question outlived the connection: %+v", a.conflicts)
+	}
+	waitUntilIdle(t, m)
 }

@@ -1014,6 +1014,13 @@ func (a App) closeConnection() App {
 		a.log = a.log.Add("Disconnected from "+a.connAddr, LogInfo)
 	}
 
+	// A job waiting on a question would wait forever without the connection.
+	if a.manager != nil {
+		for _, j := range a.manager.Jobs() {
+			a.manager.Cancel(j.ID)
+		}
+	}
+	a.enqueueing, a.conflicts, a.conflictAll = nil, nil, false
 	a.client, a.manager, a.connected = nil, nil, false
 	a.connUser, a.connAddr = "", ""
 

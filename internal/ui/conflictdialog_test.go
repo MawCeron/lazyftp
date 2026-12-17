@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -269,5 +270,14 @@ func TestAFileInTheWayOfAFolderOffersNoOverwrite(t *testing.T) {
 		if s, _ := answer(t, d, "s"); len(s.jobs()) != 0 {
 			t.Errorf("%s: skip kept %+v", name, s.jobs())
 		}
+	}
+}
+
+func TestLosingTheConnectionClosesTheQuestion(t *testing.T) {
+	a, _ := withConflict(t, model.FileInfo{Name: "report.pdf"})
+	a, _ = a.handleTransfer(TransferMsg{SourcePanel: "Local", Files: files("report.pdf")})
+	a, _ = pressAll(a, sessionMsg{client: a.client, err: errors.New("connection refused")}, keyMsg("s"))
+	if a.enqueueing != nil {
+		t.Fatal("the question outlived the connection")
 	}
 }
