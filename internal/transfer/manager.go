@@ -56,6 +56,10 @@ type Job struct {
 	existing map[string]bool
 	// policy is the OnExisting a folder job's files share.
 	policy *OnExisting
+	// walk is the folder job's progress against its limits; depth is the
+	// level of this folder in it, the top one being 1.
+	walk  *walk
+	depth int
 }
 
 func (j Job) direction() shared.TransferDirection {
@@ -81,6 +85,7 @@ type Manager struct {
 	mu      sync.Mutex
 	jobs    map[int64]liveJob
 	limit   int
+	limits  Limits
 	running int
 	queue   []queued
 }
@@ -117,6 +122,7 @@ func NewManager(c client.Client, p func() *tea.Program, limit int) *Manager {
 		client:  c,
 		program: p,
 		limit:   max(limit, 1),
+		limits:  DefaultLimits,
 	}
 }
 
@@ -333,6 +339,10 @@ func (m *Manager) runDir(job Job) {
 	if job.context().Err() != nil {
 		return
 	}
+	job = m.begin(job)
+	if !job.walk.enter(p, job.depth) {
+		return
+	}
 	job, ok := m.settle(p, job)
 	if !ok || job.context().Err() != nil {
 		return
@@ -381,7 +391,7 @@ func (m *Manager) runDir(job Job) {
 	}
 
 	for _, entry := range entries {
-		if job.context().Err() != nil {
+		if job.context().Err() != nil || job.walk.stopped {
 			return
 		}
 		info, err := entry.Info()
@@ -408,6 +418,8 @@ func (m *Manager) runDir(job Job) {
 			ctx:        job.ctx,
 			existing:   existing,
 			policy:     job.policy,
+			walk:       job.walk,
+			depth:      job.depth + 1,
 		}
 
 		if entry.IsDir() {
@@ -448,6 +460,10 @@ func (m *Manager) runDirDownload(job Job) {
 		return
 	}
 	if job.context().Err() != nil {
+		return
+	}
+	job = m.begin(job)
+	if !job.walk.enter(p, job.depth) {
 		return
 	}
 	job, ok := m.settle(p, job)
@@ -493,7 +509,7 @@ func (m *Manager) runDirDownload(job Job) {
 	}
 
 	for _, entry := range entries {
-		if job.context().Err() != nil {
+		if job.context().Err() != nil || job.walk.stopped {
 			return
 		}
 		subJob := Job{
@@ -506,6 +522,8 @@ func (m *Manager) runDirDownload(job Job) {
 			ctx:        job.ctx,
 			existing:   existing,
 			policy:     job.policy,
+			walk:       job.walk,
+			depth:      job.depth + 1,
 		}
 
 		if entry.IsDir() {

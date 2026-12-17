@@ -1,0 +1,67 @@
+package transfer
+
+import (
+	"fmt"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/MawCeron/lazyftp/internal/shared"
+)
+
+// Limits bound one folder transfer, so a server that lists a folder inside
+// itself, or without end, cannot keep it going forever. Bytes 0 is no limit.
+type Limits struct {
+	Depth, Entries int
+	Bytes          int64
+}
+
+var DefaultLimits = Limits{Depth: 64, Entries: 100000}
+
+// SetLimits applies to folder jobs that start afterwards.
+func (m *Manager) SetLimits(l Limits) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.limits = l
+}
+
+func (m *Manager) Limits() Limits {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.limits
+}
+
+// walk is what every subjob of one folder job shares. The subjobs run one
+// after another on the job's goroutine, so it needs no lock.
+type walk struct {
+	Limits
+	top     string
+	stopped bool
+}
+
+// begin gives a top-level folder job its walk; a subjob already has one.
+func (m *Manager) begin(job Job) Job {
+	if job.walk == nil {
+		job.walk = &walk{Limits: m.Limits(), top: job.File.Name}
+		job.depth = 1
+	}
+	return job
+}
+
+// stop ends the walk, saying why once.
+func (w *walk) stop(p *tea.Program, format string, args ...any) {
+	if w.stopped {
+		return
+	}
+	w.stopped = true
+	p.Send(shared.LogMsg{
+		Message: fmt.Sprintf("Stopped %s: more than ", w.top) + fmt.Sprintf(format, args...),
+		Level:   shared.LogError,
+	})
+}
+
+// enter is whether a folder at depth may be walked.
+func (w *walk) enter(p *tea.Program, depth int) bool {
+	if !w.stopped && depth > w.Depth {
+		w.stop(p, "%d folder levels (max_transfer_depth)", w.Depth)
+	}
+	return !w.stopped
+}
