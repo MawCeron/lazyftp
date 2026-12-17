@@ -112,3 +112,50 @@ func TestAReplacedFileKeepsItsPermissions(t *testing.T) {
 		t.Fatalf("report.pdf mode %v (%v), want 0600", info.Mode().Perm(), err)
 	}
 }
+
+// renameClient records uploads, renames and deletes; each Rename takes the
+// next of renameErr, nil once they run out.
+type renameClient struct {
+	dirClient
+	renamed   [][2]string
+	deleted   []string
+	renameErr []error
+}
+
+func (c *renameClient) Rename(from, to string) error {
+	c.renamed = append(c.renamed, [2]string{from, to})
+	if len(c.renameErr) == 0 {
+		return nil
+	}
+	err := c.renameErr[0]
+	c.renameErr = c.renameErr[1:]
+	return err
+}
+
+func (c *renameClient) Delete(p string, _ bool) error {
+	c.deleted = append(c.deleted, p)
+	return nil
+}
+
+func uploading(t *testing.T, c *renameClient) (*Manager, Job, <-chan tea.Msg) {
+	t.Helper()
+	p, msgs := startRecordingProgram(t)
+	m := NewManager(c, func() *tea.Program { return p }, 5)
+	return m, Job{File: model.FileInfo{Name: "report.pdf"}, LocalPath: t.TempDir(), RemotePath: "/srv", Direction: Upload}, msgs
+}
+
+func TestAnUploadGoesToAPartThenIsRenamed(t *testing.T) {
+	c := &renameClient{}
+	m, job, msgs := uploading(t, c)
+	m.run(job)
+	waitFor(t, msgs, isDone)
+	if len(c.uploaded) != 1 || c.uploaded[0] != "/srv/.report.pdf.part" {
+		t.Errorf("uploaded %v, want [/srv/.report.pdf.part]", c.uploaded)
+	}
+	if len(c.renamed) != 1 || c.renamed[0] != [2]string{"/srv/.report.pdf.part", "/srv/report.pdf"} {
+		t.Errorf("renamed %v", c.renamed)
+	}
+	if len(c.deleted) != 0 {
+		t.Errorf("deleted %v, want nothing", c.deleted)
+	}
+}

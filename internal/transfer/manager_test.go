@@ -80,8 +80,16 @@ func (c *dirClient) Mkdir(path string) error {
 	c.mkdirCalls = append(c.mkdirCalls, path)
 	return c.mkdirErr[path]
 }
-func (c *dirClient) Rename(string, string) error { return nil }
-func (c *dirClient) Delete(string, bool) error   { return nil }
+
+// Rename moves an upload to its final name, so uploaded lists where each file
+// ended up.
+func (c *dirClient) Rename(from, to string) error {
+	if i := slices.Index(c.uploaded, from); i >= 0 {
+		c.uploaded[i] = to
+	}
+	return nil
+}
+func (c *dirClient) Delete(string, bool) error { return nil }
 
 // Transfers run as bare goroutines, outside Bubble Tea's panic handling. An
 // unrecovered panic in one of them ends the process with the terminal still in
@@ -378,8 +386,8 @@ func TestACancelledUploadDeletesTheRemotePartial(t *testing.T) {
 
 	c.dmu.Lock()
 	defer c.dmu.Unlock()
-	if len(c.deleted) != 1 || c.deleted[0] != "/incoming/big.iso" {
-		t.Errorf("deleted %v, want [/incoming/big.iso]", c.deleted)
+	if len(c.deleted) != 1 || c.deleted[0] != "/incoming/.big.iso.part" {
+		t.Errorf("deleted %v, want [/incoming/.big.iso.part]", c.deleted)
 	}
 }
 

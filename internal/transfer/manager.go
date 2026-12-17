@@ -540,7 +540,7 @@ func (m *Manager) discardPartial(p *tea.Program, job Job) {
 	var err error
 	switch job.Direction {
 	case Upload:
-		err = m.client.Delete(job.destPath(), false)
+		err = m.client.Delete(job.partPath(), false)
 	case Download:
 		err = os.Remove(job.partPath())
 		if os.IsNotExist(err) {
@@ -557,6 +557,9 @@ func (m *Manager) discardPartial(p *tea.Program, job Job) {
 
 // place moves a finished part to the destination, replacing what is there.
 func (m *Manager) place(job Job) error {
+	if job.Direction == Upload {
+		return m.client.Rename(job.partPath(), job.destPath())
+	}
 	if info, err := os.Stat(job.destPath()); err == nil {
 		if err := os.Chmod(job.partPath(), info.Mode().Perm()); err != nil {
 			return err
@@ -628,11 +631,11 @@ func (m *Manager) run(job Job) {
 	var err error
 	switch job.Direction {
 	case Upload:
-		err = m.client.Upload(job.context(), filepath.Join(job.LocalPath, filename), job.destPath(), progress)
+		err = m.client.Upload(job.context(), filepath.Join(job.LocalPath, filename), job.partPath(), progress)
 	case Download:
 		err = m.client.Download(job.context(), path.Join(job.RemotePath, filename), job.partPath(), progress)
 	}
-	if err == nil && job.Direction == Download {
+	if err == nil {
 		err = m.place(job)
 	}
 
@@ -646,9 +649,7 @@ func (m *Manager) run(job Job) {
 			})
 			return
 		}
-		if job.Direction == Download {
-			m.discardPartial(p, job)
-		}
+		m.discardPartial(p, job)
 		p.Send(shared.TransferErrorMsg{
 			ID:       id,
 			Filename: filename,
