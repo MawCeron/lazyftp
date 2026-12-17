@@ -391,7 +391,7 @@ func (m *Manager) runDir(job Job) {
 	}
 
 	for _, entry := range entries {
-		if job.context().Err() != nil || !job.walk.next(p) {
+		if job.context().Err() != nil || job.walk.stopped {
 			return
 		}
 		info, err := entry.Info()
@@ -422,6 +422,9 @@ func (m *Manager) runDir(job Job) {
 			depth:      job.depth + 1,
 		}
 
+		if !job.walk.next(p, subJob.File) {
+			return
+		}
 		if entry.IsDir() {
 			m.runDir(subJob)
 		} else {
@@ -509,7 +512,7 @@ func (m *Manager) runDirDownload(job Job) {
 	}
 
 	for _, entry := range entries {
-		if job.context().Err() != nil || !job.walk.next(p) {
+		if job.context().Err() != nil || job.walk.stopped {
 			return
 		}
 		subJob := Job{
@@ -526,6 +529,9 @@ func (m *Manager) runDirDownload(job Job) {
 			depth:      job.depth + 1,
 		}
 
+		if !job.walk.next(p, entry) {
+			return
+		}
 		if entry.IsDir() {
 			m.runDirDownload(subJob)
 		} else {

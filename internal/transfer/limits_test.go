@@ -165,3 +165,20 @@ func TestAFolderWithTooManyEntriesStops(t *testing.T) {
 		t.Fatalf("downloaded %v, want five", stub.downloaded)
 	}
 }
+
+func TestAFolderPastTheByteLimitStopsBeforeTheFile(t *testing.T) {
+	stub := tenFiles(4)
+	stub.tree["/remote/photos"] = stub.tree["/remote/photos"][:5]
+	p, msgs := startRecordingProgram(t)
+	m := NewManager(stub, func() *tea.Program { return p }, 5)
+	m.SetLimits(Limits{Depth: 64, Entries: 1000, Bytes: 10})
+
+	got := walkAll(t, m, p, msgs, photos(t))
+
+	if count(got, isLog("Stopped photos: more than 10 B (max_transfer_bytes)")) != 1 {
+		t.Fatalf("no stop line; downloaded %v", stub.downloaded)
+	}
+	if len(stub.downloaded) != 2 {
+		t.Fatalf("downloaded %v, want two", stub.downloaded)
+	}
+}

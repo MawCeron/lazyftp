@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/MawCeron/lazyftp/internal/model"
 	"github.com/MawCeron/lazyftp/internal/shared"
 )
 
@@ -35,6 +36,7 @@ type walk struct {
 	Limits
 	top     string
 	entries int
+	bytes   int64
 	stopped bool
 }
 
@@ -67,14 +69,21 @@ func (w *walk) enter(p *tea.Program, depth int) bool {
 	return !w.stopped
 }
 
-// next counts one more entry of the walk, and is whether it may be handled.
-func (w *walk) next(p *tea.Program) bool {
+// next counts one more entry of the walk, and a file's listed size, and is
+// whether the entry may be handled.
+func (w *walk) next(p *tea.Program, f model.FileInfo) bool {
 	if w.stopped {
 		return false
 	}
 	w.entries++
-	if w.entries > w.Entries {
+	if !f.IsDir() {
+		w.bytes += f.Size
+	}
+	switch {
+	case w.entries > w.Entries:
 		w.stop(p, "%d entries (max_transfer_entries)", w.Entries)
+	case w.Bytes > 0 && w.bytes > w.Bytes:
+		w.stop(p, "%s (max_transfer_bytes)", shared.FormatSize(w.Bytes))
 	}
 	return !w.stopped
 }
