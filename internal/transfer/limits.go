@@ -34,6 +34,7 @@ func (m *Manager) Limits() Limits {
 type walk struct {
 	Limits
 	top     string
+	entries int
 	stopped bool
 }
 
@@ -62,6 +63,18 @@ func (w *walk) stop(p *tea.Program, format string, args ...any) {
 func (w *walk) enter(p *tea.Program, depth int) bool {
 	if !w.stopped && depth > w.Depth {
 		w.stop(p, "%d folder levels (max_transfer_depth)", w.Depth)
+	}
+	return !w.stopped
+}
+
+// next counts one more entry of the walk, and is whether it may be handled.
+func (w *walk) next(p *tea.Program) bool {
+	if w.stopped {
+		return false
+	}
+	w.entries++
+	if w.entries > w.Entries {
+		w.stop(p, "%d entries (max_transfer_entries)", w.Entries)
 	}
 	return !w.stopped
 }

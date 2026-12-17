@@ -2,6 +2,7 @@ package transfer
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -67,7 +68,7 @@ func TestASelfReferentialTreeStopsAtTheDepthLimit(t *testing.T) {
 	}
 	after := got[slices.IndexFunc(got, isLog(stop))+1:]
 	if count(after, func(msg tea.Msg) bool { return !isWalkEnded(msg) }) != 0 {
-		t.Fatalf("the walk went on after it stopped: %v", after)
+		t.Fatalf("the walk sent %d messages after it stopped", len(after)-1)
 	}
 }
 
@@ -97,7 +98,7 @@ func TestADeepLocalChainStopsAnUpload(t *testing.T) {
 	})
 
 	if count(got, isLog("Stopped a: more than 2 folder levels (max_transfer_depth)")) != 1 {
-		t.Fatalf("no stop line in %v", got)
+		t.Fatalf("no stop line; uploaded %v", stub.uploaded)
 	}
 	want := []string{"/remote/a/0.txt", "/remote/a/b/0.txt"}
 	if !slices.Equal(stub.uploaded, want) {
@@ -128,5 +129,39 @@ func TestASmallFolderTransfersAsBeforeWithDefaults(t *testing.T) {
 	}
 	if n := count(got, isLogWithPrefix("Stopped")); n != 0 {
 		t.Fatalf("%d stop lines on a small folder", n)
+	}
+}
+
+// tenFiles is a folder photos of ten files of size bytes each.
+func tenFiles(size int64) *dirClient {
+	var files []model.FileInfo
+	for i := range 10 {
+		files = append(files, model.FileInfo{Name: fmt.Sprintf("%d.jpg", i), Type: model.FileTypeFile, Size: size})
+	}
+	return &dirClient{tree: map[string][]model.FileInfo{"/remote/photos": files}}
+}
+
+func photos(t *testing.T) Job {
+	return Job{
+		File:       model.FileInfo{Name: "photos", Type: model.FileTypeDir},
+		LocalPath:  t.TempDir(),
+		RemotePath: "/remote",
+		Direction:  Download,
+	}
+}
+
+func TestAFolderWithTooManyEntriesStops(t *testing.T) {
+	stub := tenFiles(1)
+	p, msgs := startRecordingProgram(t)
+	m := NewManager(stub, func() *tea.Program { return p }, 5)
+	m.SetLimits(Limits{Depth: 64, Entries: 5})
+
+	got := walkAll(t, m, p, msgs, photos(t))
+
+	if count(got, isLog("Stopped photos: more than 5 entries (max_transfer_entries)")) != 1 {
+		t.Fatalf("no stop line; downloaded %v", stub.downloaded)
+	}
+	if len(stub.downloaded) != 5 {
+		t.Fatalf("downloaded %v, want five", stub.downloaded)
 	}
 }

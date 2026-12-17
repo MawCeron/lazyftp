@@ -391,7 +391,7 @@ func (m *Manager) runDir(job Job) {
 	}
 
 	for _, entry := range entries {
-		if job.context().Err() != nil || job.walk.stopped {
+		if job.context().Err() != nil || !job.walk.next(p) {
 			return
 		}
 		info, err := entry.Info()
@@ -509,7 +509,7 @@ func (m *Manager) runDirDownload(job Job) {
 	}
 
 	for _, entry := range entries {
-		if job.context().Err() != nil || job.walk.stopped {
+		if job.context().Err() != nil || !job.walk.next(p) {
 			return
 		}
 		subJob := Job{
