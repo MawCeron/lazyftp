@@ -31,11 +31,20 @@ type Config struct {
 	// MaxTransfers caps simultaneous transfers; see TransferLimit. Zero cannot
 	// be told from absent, so it means the default.
 	MaxTransfers int `toml:"max_transfers,omitzero"`
+
+	// Limits on one folder transfer; see WalkLimits. Zero means the default,
+	// and no byte limit by default.
+	MaxTransferDepth   int   `toml:"max_transfer_depth,omitzero"`
+	MaxTransferEntries int   `toml:"max_transfer_entries,omitzero"`
+	MaxTransferBytes   int64 `toml:"max_transfer_bytes,omitzero"`
 }
 
 const (
 	DefaultTransferLimit = 5
 	MaxTransferLimit     = 10
+
+	DefaultTransferDepth   = 64
+	DefaultTransferEntries = 100000
 )
 
 // TransferLimit is the cap to use. A negative or oversized value is corrected,
@@ -50,6 +59,29 @@ func (c Config) TransferLimit() (limit int, note string) {
 		return MaxTransferLimit, fmt.Sprintf("max_transfers = %d is above %d; using %d", c.MaxTransfers, MaxTransferLimit, MaxTransferLimit)
 	}
 	return c.MaxTransfers, ""
+}
+
+// WalkLimits are the limits on one folder transfer, with a note per negative
+// value corrected to its default. A bytes value of zero means no limit.
+func (c Config) WalkLimits() (depth, entries int, bytes int64, notes []string) {
+	depth, entries, bytes = c.MaxTransferDepth, c.MaxTransferEntries, c.MaxTransferBytes
+	if depth < 0 {
+		notes = append(notes, fmt.Sprintf("max_transfer_depth = %d is negative; using %d", depth, DefaultTransferDepth))
+	}
+	if depth <= 0 {
+		depth = DefaultTransferDepth
+	}
+	if entries < 0 {
+		notes = append(notes, fmt.Sprintf("max_transfer_entries = %d is negative; using %d", entries, DefaultTransferEntries))
+	}
+	if entries <= 0 {
+		entries = DefaultTransferEntries
+	}
+	if bytes < 0 {
+		notes = append(notes, fmt.Sprintf("max_transfer_bytes = %d is negative; using no limit", bytes))
+		bytes = 0
+	}
+	return depth, entries, bytes, notes
 }
 
 // Path is os.UserConfigDir per platform: $XDG_CONFIG_HOME or ~/.config on

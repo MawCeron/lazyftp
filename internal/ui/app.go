@@ -1533,6 +1533,10 @@ func (a App) WithConfig(path string, c config.Config, loadErr error) App {
 	if _, note := c.TransferLimit(); note != "" {
 		a.log = a.log.Add(note, LogError)
 	}
+	_, _, _, notes := c.WalkLimits()
+	for _, note := range notes {
+		a.log = a.log.Add(note, LogError)
+	}
 	return a
 }
 

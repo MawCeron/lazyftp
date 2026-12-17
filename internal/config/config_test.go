@@ -197,3 +197,48 @@ func TestTheTransferLimitRoundTripsAndIsOmittedWhenUnset(t *testing.T) {
 		t.Fatalf("an unset limit was written:\n%s", raw)
 	}
 }
+
+func TestTheWalkLimitsDefaultWhenAbsent(t *testing.T) {
+	d, e, b, notes := Config{}.WalkLimits()
+	if d != 64 || e != 100000 || b != 0 || len(notes) != 0 {
+		t.Fatalf("%d, %d, %d, %q", d, e, b, notes)
+	}
+}
+
+func TestTheWalkLimitsAreKeptWhenValid(t *testing.T) {
+	d, e, b, notes := Config{MaxTransferDepth: 3, MaxTransferEntries: 10, MaxTransferBytes: 2048}.WalkLimits()
+	if d != 3 || e != 10 || b != 2048 || len(notes) != 0 {
+		t.Fatalf("%d, %d, %d, %q", d, e, b, notes)
+	}
+}
+
+func TestNegativeWalkLimitsFallBackAndAreNoted(t *testing.T) {
+	d, e, b, notes := Config{MaxTransferDepth: -1, MaxTransferEntries: -2, MaxTransferBytes: -3}.WalkLimits()
+	if d != 64 || e != 100000 || b != 0 {
+		t.Fatalf("%d, %d, %d", d, e, b)
+	}
+	want := []string{
+		"max_transfer_depth = -1 is negative; using 64",
+		"max_transfer_entries = -2 is negative; using 100000",
+		"max_transfer_bytes = -3 is negative; using no limit",
+	}
+	if strings.Join(notes, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("notes %q, want %q", notes, want)
+	}
+}
+
+func TestTheWalkLimitsRoundTripAndAreOmittedWhenUnset(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "config.toml")
+	Save(p, Config{MaxTransferDepth: 3, MaxTransferEntries: 10, MaxTransferBytes: 2048})
+	c, err := Load(p)
+	if err != nil || c.MaxTransferDepth != 3 || c.MaxTransferEntries != 10 || c.MaxTransferBytes != 2048 {
+		t.Fatalf("%+v, %v", c, err)
+	}
+	Save(p, Config{})
+	raw, _ := os.ReadFile(p)
+	for _, key := range []string{"max_transfer_depth", "max_transfer_entries", "max_transfer_bytes"} {
+		if strings.Contains(string(raw), key) {
+			t.Fatalf("an unset %s was written:\n%s", key, raw)
+		}
+	}
+}

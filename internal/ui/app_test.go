@@ -850,6 +850,16 @@ func TestAnOversizedTransferLimitIsLoggedOnce(t *testing.T) {
 	}
 }
 
+func TestANegativeWalkLimitIsLogged(t *testing.T) {
+	a := NewApp(nil, false, nil, "dev", false).WithConfig("", config.Config{MaxTransferDepth: -1}, nil)
+	for _, e := range a.log.entries {
+		if e.Message == "max_transfer_depth = -1 is negative; using 64" {
+			return
+		}
+	}
+	t.Fatalf("no note about max_transfer_depth in %+v", a.log.entries)
+}
+
 // Enqueue returns the queued rows instead of sending them, because it runs
 // inside Update; the application has to show them itself.
 func TestATransferShowsItsQueuedRowStraightAway(t *testing.T) {
