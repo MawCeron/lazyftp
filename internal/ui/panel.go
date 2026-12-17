@@ -14,6 +14,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/MawCeron/lazyftp/internal/model"
+	"github.com/MawCeron/lazyftp/internal/shared"
 	"github.com/mattn/go-runewidth"
 )
 
@@ -144,7 +145,7 @@ func (d fileDelegate) Render(w io.Writer, m list.Model, index int, item list.Ite
 
 	sizeStr := "-"
 	if !fi.file.IsDir() {
-		sizeStr = formatSize(fi.file.Size)
+		sizeStr = shared.FormatSize(fi.file.Size)
 	}
 	dateStr := fi.file.ModTime.Format("2006-01-02 15:04")
 

@@ -6,6 +6,7 @@ import (
 
 	"charm.land/lipgloss/v2"
 	"github.com/MawCeron/lazyftp/internal/model"
+	"github.com/MawCeron/lazyftp/internal/shared"
 	"github.com/mattn/go-runewidth"
 )
 
@@ -27,7 +28,7 @@ func fileInfoView(file model.FileInfo, maxWidth int) string {
 	lines := []string{
 		lipgloss.NewStyle().Bold(true).Foreground(colorEmphasis).Render(name),
 		"",
-		labelStyle.Render("Size:     ") + valueStyle.Render(fmt.Sprintf("%s (%d bytes)", formatSize(file.Size), file.Size)),
+		labelStyle.Render("Size:     ") + valueStyle.Render(fmt.Sprintf("%s (%d bytes)", shared.FormatSize(file.Size), file.Size)),
 		labelStyle.Render("Modified: ") + valueStyle.Render(file.ModTime.Format("2006-01-02 15:04:05")),
 	}
 	body := strings.Join(lines, "\n")
