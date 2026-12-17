@@ -637,7 +637,9 @@ func (m *Manager) run(job Job) {
 		})
 	}
 
+	var moved atomic.Int64
 	progress := func(current int64) {
+		moved.Store(current)
 		p.Send(shared.TransferProgressMsg{
 			ID:       id,
 			Filename: filename,
@@ -651,6 +653,9 @@ func (m *Manager) run(job Job) {
 		err = m.client.Upload(job.context(), filepath.Join(job.LocalPath, filename), job.partPath(), progress)
 	case Download:
 		err = m.client.Download(job.context(), path.Join(job.RemotePath, filename), job.partPath(), progress)
+	}
+	if got := moved.Load(); err == nil && job.File.Type == model.FileTypeFile && got != job.File.Size {
+		err = fmt.Errorf("size mismatch: got %d bytes, expected %d", got, job.File.Size)
 	}
 	if err == nil {
 		err = m.place(job)

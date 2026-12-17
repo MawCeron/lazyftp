@@ -185,3 +185,55 @@ func TestAFailedMoveKeepsTheUploadedPart(t *testing.T) {
 		t.Errorf("deleted %v, want only [/srv/report.pdf]", c.deleted)
 	}
 }
+
+// shortClient downloads two bytes and reports them, then ends as if the file
+// were complete.
+type shortClient struct{ dirClient }
+
+func (c *shortClient) Download(_ context.Context, _, localPath string, progress func(int64)) error {
+	os.WriteFile(localPath, []byte("ab"), 0o644)
+	progress(2)
+	return nil
+}
+
+func isError(msg tea.Msg) bool { _, ok := msg.(shared.TransferErrorMsg); return ok }
+
+func TestAShortDownloadIsAnError(t *testing.T) {
+	p, msgs := startRecordingProgram(t)
+	m, job := overwriting(t, &shortClient{})
+	m.program = func() *tea.Program { return p }
+	job.File.Size = 5
+	m.run(job)
+	e := waitFor(t, msgs, isError).(shared.TransferErrorMsg)
+	if e.Err == nil || e.Err.Error() != "size mismatch: got 2 bytes, expected 5" {
+		t.Errorf("error %v", e.Err)
+	}
+	if got := contents(t, filepath.Join(job.LocalPath, "report.pdf")); got != "old" {
+		t.Errorf("report.pdf reads %q, want the old contents", got)
+	}
+	gone(t, filepath.Join(job.LocalPath, ".report.pdf.part"))
+}
+
+// emptyClient downloads an empty file without reporting progress.
+type emptyClient struct{ dirClient }
+
+func (c *emptyClient) Download(_ context.Context, _, localPath string, _ func(int64)) error {
+	return os.WriteFile(localPath, nil, 0o644)
+}
+
+func TestAnEmptyFileIsNotShort(t *testing.T) {
+	p, msgs := startRecordingProgram(t)
+	m, job := overwriting(t, &emptyClient{})
+	m.program = func() *tea.Program { return p }
+	m.run(job)
+	waitFor(t, msgs, isDone)
+}
+
+func TestASymlinkIsNotSizeChecked(t *testing.T) {
+	p, msgs := startRecordingProgram(t)
+	m, job := overwriting(t, &shortClient{})
+	m.program = func() *tea.Program { return p }
+	job.File.Size, job.File.Type = 5, model.FileTypeSymlink
+	m.run(job)
+	waitFor(t, msgs, isDone)
+}

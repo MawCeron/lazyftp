@@ -65,8 +65,13 @@ func (c *dirClient) Disconnect() error                         { return nil }
 func (c *dirClient) List(path string) ([]model.FileInfo, error) {
 	return c.tree[path], nil
 }
-func (c *dirClient) Upload(_ context.Context, localPath, remotePath string, _ func(int64)) error {
+
+// Upload sends the whole local file, as far as progress can tell.
+func (c *dirClient) Upload(_ context.Context, localPath, remotePath string, progress func(int64)) error {
 	c.uploaded = append(c.uploaded, remotePath)
+	if info, err := os.Stat(localPath); err == nil {
+		progress(info.Size())
+	}
 	return nil
 }
 func (c *dirClient) Download(_ context.Context, remotePath, _ string, _ func(int64)) error {
@@ -258,10 +263,13 @@ func (c *ctxClient) finish() error {
 	return nil
 }
 
-func (c *ctxClient) Upload(ctx context.Context, localPath, _ string, _ func(int64)) error {
+func (c *ctxClient) Upload(ctx context.Context, localPath, _ string, progress func(int64)) error {
 	name := filepath.Base(localPath)
 	c.record(name)
 	if c.pass[name] {
+		if info, err := os.Stat(localPath); err == nil {
+			progress(info.Size())
+		}
 		return c.finish()
 	}
 	return c.hold(ctx)
