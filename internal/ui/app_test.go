@@ -831,6 +831,17 @@ func TestTheTransferLimitComesFromTheConfig(t *testing.T) {
 	}
 }
 
+func TestTheWalkLimitsComeFromTheConfig(t *testing.T) {
+	a := connecting().WithConfig("", config.Config{MaxTransferDepth: 3}, nil)
+
+	model, _ := a.Update(connectedMsg{seq: 1, client: &stubClient{}, addr: "example.org:21"})
+	a = model.(App)
+
+	if want := (transfer.Limits{Depth: 3, Entries: 100000}); a.manager == nil || a.manager.Limits() != want {
+		t.Fatalf("manager %+v, want limits %+v", a.manager, want)
+	}
+}
+
 func TestAnOversizedTransferLimitIsLoggedOnce(t *testing.T) {
 	logged := func(a App) int {
 		n := 0

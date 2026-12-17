@@ -1072,6 +1072,8 @@ func (a App) handleConnected(msg connectedMsg) (App, tea.Cmd) {
 	a.client = msg.client
 	limit, _ := a.cfg.TransferLimit()
 	a.manager = transfer.NewManager(msg.client, a.program, limit)
+	depth, entries, bytes, _ := a.cfg.WalkLimits()
+	a.manager.SetLimits(transfer.Limits{Depth: depth, Entries: entries, Bytes: bytes})
 	a.connected = true
 	a.connUser = msg.user
 	a.connAddr = msg.addr
