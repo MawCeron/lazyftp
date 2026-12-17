@@ -30,6 +30,11 @@ type testServer struct {
 
 func startServer(t *testing.T) *testServer {
 	t.Helper()
+	return startServerWith(t, sftp.InMemHandler())
+}
+
+func startServerWith(t *testing.T, fs sftp.Handlers) *testServer {
+	t.Helper()
 	_, priv, _ := ed25519.GenerateKey(rand.Reader)
 	signer, _ := ssh.NewSignerFromSigner(priv)
 	config := &ssh.ServerConfig{
@@ -41,7 +46,7 @@ func startServer(t *testing.T) *testServer {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &testServer{ln: ln, fs: sftp.InMemHandler()}
+	s := &testServer{ln: ln, fs: fs}
 	t.Cleanup(func() { ln.Close(); s.dropAll() })
 
 	go func() {

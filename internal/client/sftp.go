@@ -448,6 +448,19 @@ func (c *SFTPClient) Rename(oldPath, newPath string) error {
 	return c.do("RENAME "+oldPath+" to "+newPath, false, func(cl *sftp.Client) error { return cl.Rename(oldPath, newPath) })
 }
 
+func (c *SFTPClient) KeepMode(original, replacement string) error {
+	return c.do("CHMOD "+replacement+" like "+original, true, func(cl *sftp.Client) error {
+		info, err := cl.Stat(original)
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		return cl.Chmod(replacement, info.Mode().Perm())
+	})
+}
+
 func (c *SFTPClient) Delete(path string, isDir bool) error {
 	return c.do("REMOVE "+path, false, func(cl *sftp.Client) error {
 		if isDir {

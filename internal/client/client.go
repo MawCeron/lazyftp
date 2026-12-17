@@ -21,5 +21,8 @@ type Client interface {
 	Download(ctx context.Context, remotePath, localPath string, progress func(int64)) error
 	Mkdir(path string) error
 	Rename(oldPath, newPath string) error
+	// KeepMode gives replacement the permission bits of original, if original
+	// exists. Only SFTP can; on FTP it does nothing.
+	KeepMode(original, replacement string) error
 	Delete(path string, isDir bool) error
 }

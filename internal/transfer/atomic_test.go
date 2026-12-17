@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
@@ -122,10 +123,17 @@ type renameClient struct {
 	deleted   []string
 	renameErr []error
 	onDelete  func()
+	calls     []string
+}
+
+func (c *renameClient) KeepMode(original, replacement string) error {
+	c.calls = append(c.calls, "keep "+original+" on "+replacement)
+	return nil
 }
 
 func (c *renameClient) Rename(from, to string) error {
 	c.renamed = append(c.renamed, [2]string{from, to})
+	c.calls = append(c.calls, "rename "+from)
 	if len(c.renameErr) == 0 {
 		return nil
 	}
@@ -295,4 +303,15 @@ func TestAFileThatGrewAfterTheListingDownloadsWhole(t *testing.T) {
 	job.File.Size = 3
 	m.run(job)
 	waitFor(t, msgs, isDone)
+}
+
+func TestAnUploadTakesThePermissionsOfTheFileItReplaces(t *testing.T) {
+	c := &renameClient{}
+	m, job, msgs := uploading(t, c)
+	m.run(job)
+	waitFor(t, msgs, isDone)
+	want := []string{"keep /srv/report.pdf on /srv/.report.pdf.part", "rename /srv/.report.pdf.part"}
+	if !slices.Equal(c.calls, want) {
+		t.Errorf("calls %q, want %q", c.calls, want)
+	}
 }

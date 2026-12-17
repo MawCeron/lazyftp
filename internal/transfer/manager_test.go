@@ -94,7 +94,8 @@ func (c *dirClient) Rename(from, to string) error {
 	}
 	return nil
 }
-func (c *dirClient) Delete(string, bool) error { return nil }
+func (c *dirClient) Delete(string, bool) error     { return nil }
+func (c *dirClient) KeepMode(string, string) error { return nil }
 
 // Transfers run as bare goroutines, outside Bubble Tea's panic handling. An
 // unrecovered panic in one of them ends the process with the terminal still in

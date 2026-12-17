@@ -272,6 +272,9 @@ func (c *FTPClient) Rename(oldPath, newPath string) error {
 	return c.conn.Rename(oldPath, newPath)
 }
 
+// KeepMode does nothing: FTP has no portable way to read or set permissions.
+func (c *FTPClient) KeepMode(string, string) error { return nil }
+
 func (c *FTPClient) Delete(target string, isDir bool) error {
 	if c.conn == nil {
 		return fmt.Errorf("no active connection")

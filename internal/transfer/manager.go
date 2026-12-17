@@ -589,8 +589,14 @@ type movedNot struct{ error }
 func (e movedNot) Unwrap() error { return e.error }
 
 // place moves a finished part to the destination, replacing what is there.
-func (m *Manager) place(job Job) error {
+func (m *Manager) place(p *tea.Program, job Job) error {
 	if job.Direction == Upload {
+		if err := m.client.KeepMode(job.destPath(), job.partPath()); err != nil {
+			p.Send(shared.LogMsg{
+				Message: fmt.Sprintf("Could not keep the permissions of %s: %v", job.destPath(), err),
+				Level:   shared.LogError,
+			})
+		}
 		if m.client.Rename(job.partPath(), job.destPath()) == nil {
 			return nil
 		}
@@ -684,7 +690,7 @@ func (m *Manager) run(job Job) {
 		err = fmt.Errorf("size mismatch: got %d bytes, expected %d", moved.Load(), want)
 	}
 	if err == nil {
-		err = m.place(job)
+		err = m.place(p, job)
 	}
 
 	if err != nil {
