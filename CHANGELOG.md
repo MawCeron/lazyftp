@@ -20,6 +20,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (`report.pdf.1`), and can give one answer to the whole batch. A folder that exists gets one
   question, which can also ask file by file while the transfer runs. Skipped and renamed files are
   written to the Log. ([#45](https://github.com/MawCeron/lazyftp/issues/45))
+- A folder transfer stops past 64 folder levels or 100,000 entries, so a server that lists a folder
+  inside itself cannot keep it running forever. A limit on the total size is also available, off
+  by default. The limits are `max_transfer_depth`, `max_transfer_entries` and `max_transfer_bytes`
+  in `config.toml`. Before each download, lazyftp checks that the file fits on the local disk.
+  ([#104](https://github.com/MawCeron/lazyftp/issues/104))
 
 ### Fixed
 

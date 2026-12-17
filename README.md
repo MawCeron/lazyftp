@@ -216,6 +216,21 @@ correction is written to the Log):
 max_transfers = 3
 ```
 
+A folder transfer stops when it goes deeper than 64 folder levels or past 100,000 files and
+folders, so a server that lists a folder inside itself cannot keep it running forever. It can also
+stop past a total size, which has no limit by default. Files already transferred stay, and the Log
+names the limit, for example `Stopped photos: more than 64 folder levels (max_transfer_depth)`. The
+limits go in `config.toml`; a negative value is replaced by the default and the Log says so:
+
+```toml
+max_transfer_depth = 64
+max_transfer_entries = 100000
+max_transfer_bytes = 10737418240  # 10 GB; 0 or absent means no limit
+```
+
+Before each download, lazyftp checks the free space on the local disk. A file that does not fit
+fails with `Not enough space for <name>`, and the rest of a folder goes on.
+
 Press `c` to cancel a transfer. A list of the transfers running or queued opens: `Enter` on one
 asks to confirm, a second `Enter` cancels it and `Esc` goes back. Cancelling a folder stops it at
 its next file and keeps the files already done. A cancelled transfer deletes the partial file it

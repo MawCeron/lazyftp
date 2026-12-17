@@ -210,6 +210,15 @@ second rename fails the part is kept and the Log says where it is. On a cancel o
 failure, `discardPartial` removes the part and leaves the destination alone. `Rename` does not use
 `posix-rename`, because F2 uses the same method and must not overwrite.
 
+A folder job also carries a `walk`, shared by pointer like the policy, which counts the entries
+and listed bytes seen so far; each subjob carries its depth, the top folder being 1. `runDir` and
+`runDirDownload` check the depth when they enter a folder and count each entry before handling it.
+Past a limit the walk is marked stopped and logs one line, and every level returns at its next
+check, so nothing starts after that line. The subjobs run one after another on the job's
+goroutine, so the walk needs no lock. `run` also checks a download's listed size against
+`Manager.freeSpace` (`statfs`, or `GetDiskFreeSpaceEx` on Windows) before calling the client. A
+file that does not fit fails alone, and free space that cannot be read lets the download go on.
+
 ### Adding to the loop
 
 - **A key that only affects one panel** goes in that panel's `Update`. If it needs the application
@@ -401,6 +410,10 @@ an included file defines, so `aliases` reads those files again to enumerate them
   corrects a negative or oversized value and returns a note, which `App.WithConfig` writes to the
   Log; zero is the default, since an integer cannot be told from a missing key. The same number
   sizes the transfer queue and, for FTP, the connection pool (plus one, so browsing never waits).
+- **Folder limits.** `max_transfer_depth` (64), `max_transfer_entries` (100000) and
+  `max_transfer_bytes` (0, no limit) bound one folder job. `Config.WalkLimits` corrects a negative
+  value to its default and returns a note per correction, which `App.WithConfig` logs;
+  `handleConnected` passes the limits to `Manager.SetLimits`.
 - **History is a separate file.** `history.toml` holds the last ten connections, rewritten after
   every successful connect; `config.toml` is the one people edit, and an app rewriting it that
   often would fight them. Both use the same `Config` type.
