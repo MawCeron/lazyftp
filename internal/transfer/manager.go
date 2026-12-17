@@ -556,6 +556,21 @@ func (m *Manager) discardPartial(p *tea.Program, job Job) {
 	}
 }
 
+// expectedSize is the size a finished transfer must have moved, and whether
+// there is one to check. The panel's listing may be old, so an upload asks the
+// local file as it is now, through any link; a symlink a server listed reports
+// the link's size, so it is not checked.
+func (m *Manager) expectedSize(job Job) (int64, bool) {
+	if job.Direction == Upload {
+		info, err := os.Stat(filepath.Join(job.LocalPath, job.File.Name))
+		if err != nil {
+			return 0, false
+		}
+		return info.Size(), info.Mode().IsRegular()
+	}
+	return job.File.Size, job.File.Type == model.FileTypeFile
+}
+
 // movedNot is a finished upload that could not be moved into place: its part
 // holds the only complete copy, so it stays.
 type movedNot struct{ error }
@@ -654,8 +669,8 @@ func (m *Manager) run(job Job) {
 	case Download:
 		err = m.client.Download(job.context(), path.Join(job.RemotePath, filename), job.partPath(), progress)
 	}
-	if got := moved.Load(); err == nil && job.File.Type == model.FileTypeFile && got != job.File.Size {
-		err = fmt.Errorf("size mismatch: got %d bytes, expected %d", got, job.File.Size)
+	if want, ok := m.expectedSize(job); err == nil && ok && moved.Load() != want {
+		err = fmt.Errorf("size mismatch: got %d bytes, expected %d", moved.Load(), want)
 	}
 	if err == nil {
 		err = m.place(job)

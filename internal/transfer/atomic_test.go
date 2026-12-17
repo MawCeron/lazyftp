@@ -254,3 +254,25 @@ func TestCancellingWhileTheOriginalIsReplacedKeepsThePart(t *testing.T) {
 		t.Errorf("deleted %v, want only [/srv/report.pdf]", c.deleted)
 	}
 }
+
+func TestAFileEditedAfterTheListingUploadsWhole(t *testing.T) {
+	c := &renameClient{}
+	m, job, msgs := uploading(t, c)
+	job.File.Size = 3
+	os.WriteFile(filepath.Join(job.LocalPath, "report.pdf"), []byte("edited after the listing"), 0o644)
+	m.run(job)
+	waitFor(t, msgs, isDone)
+}
+
+func TestAFolderWithASymlinkToAFileUploads(t *testing.T) {
+	local := t.TempDir()
+	os.Mkdir(filepath.Join(local, "site"), 0o755)
+	target := filepath.Join(local, "target.html")
+	os.WriteFile(target, []byte("a page that is longer than its link"), 0o644)
+	os.Symlink(target, filepath.Join(local, "site", "index.html"))
+	c := &renameClient{}
+	p, msgs := startRecordingProgram(t)
+	m := NewManager(c, func() *tea.Program { return p }, 5)
+	m.runDir(Job{File: model.FileInfo{Name: "site", Type: model.FileTypeDir}, LocalPath: local, RemotePath: "/srv", Direction: Upload})
+	waitFor(t, msgs, isDone)
+}
