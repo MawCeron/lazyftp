@@ -159,3 +159,16 @@ func TestAnUploadGoesToAPartThenIsRenamed(t *testing.T) {
 		t.Errorf("deleted %v, want nothing", c.deleted)
 	}
 }
+
+func TestAnUploadReplacesAFileTheServerWillNotRenameOver(t *testing.T) {
+	c := &renameClient{renameErr: []error{errors.New("550 file exists"), nil}}
+	m, job, msgs := uploading(t, c)
+	m.run(job)
+	waitFor(t, msgs, isDone)
+	if len(c.deleted) != 1 || c.deleted[0] != "/srv/report.pdf" {
+		t.Errorf("deleted %v, want [/srv/report.pdf]", c.deleted)
+	}
+	if len(c.renamed) != 2 {
+		t.Errorf("renamed %v, want two attempts", c.renamed)
+	}
+}

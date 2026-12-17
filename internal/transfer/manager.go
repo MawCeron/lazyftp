@@ -558,6 +558,13 @@ func (m *Manager) discardPartial(p *tea.Program, job Job) {
 // place moves a finished part to the destination, replacing what is there.
 func (m *Manager) place(job Job) error {
 	if job.Direction == Upload {
+		if m.client.Rename(job.partPath(), job.destPath()) == nil {
+			return nil
+		}
+		// Not every server renames over a file. The part is complete, so
+		// deleting the old one first loses nothing; its error is not news, as
+		// the file may not exist.
+		m.client.Delete(job.destPath(), false)
 		return m.client.Rename(job.partPath(), job.destPath())
 	}
 	if info, err := os.Stat(job.destPath()); err == nil {
