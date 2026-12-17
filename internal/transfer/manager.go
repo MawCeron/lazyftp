@@ -88,6 +88,9 @@ type Manager struct {
 	limits  Limits
 	running int
 	queue   []queued
+
+	// freeSpace is replaced in tests.
+	freeSpace func(dir string) (uint64, error)
 }
 
 // liveJob is a job that has been enqueued and has not ended yet.
@@ -123,6 +126,8 @@ func NewManager(c client.Client, p func() *tea.Program, limit int) *Manager {
 		program: p,
 		limit:   max(limit, 1),
 		limits:  DefaultLimits,
+
+		freeSpace: freeSpace,
 	}
 }
 
@@ -606,6 +611,20 @@ func (m *Manager) expectedSize(job Job) (int64, bool) {
 	return file.Size, file.Type == model.FileTypeFile
 }
 
+// fits refuses a download the local disk cannot hold. Free space that cannot
+// be read does not stop it.
+func (m *Manager) fits(job Job) error {
+	size := job.File.Size
+	if job.File.Type != model.FileTypeFile || size <= 0 {
+		return nil
+	}
+	free, err := m.freeSpace(job.LocalPath)
+	if err != nil || uint64(size) <= free {
+		return nil
+	}
+	return fmt.Errorf("Not enough space for %s: %s needed, %s free", job.File.Name, shared.FormatSize(size), shared.FormatSize(int64(free)))
+}
+
 // movedNot is a finished upload that could not be moved into place: its part
 // holds the only complete copy, so it stays.
 type movedNot struct{ error }
@@ -704,10 +723,14 @@ func (m *Manager) run(job Job) {
 	}
 
 	var err error
-	switch job.Direction {
-	case Upload:
+	if job.Direction == Download {
+		err = m.fits(job)
+	}
+	switch {
+	case err != nil:
+	case job.Direction == Upload:
 		err = m.client.Upload(job.context(), filepath.Join(job.LocalPath, filename), job.partPath(), progress)
-	case Download:
+	case job.Direction == Download:
 		err = m.client.Download(job.context(), path.Join(job.RemotePath, filename), job.partPath(), progress)
 	}
 	if want, ok := m.expectedSize(job); err == nil && ok && moved.Load() != want {

@@ -13,6 +13,7 @@ require (
 	github.com/pkg/sftp v1.13.13
 	github.com/zalando/go-keyring v0.2.8
 	golang.org/x/crypto v0.61.0
+	golang.org/x/sys v0.51.0
 )
 
 require (
@@ -35,5 +36,4 @@ require (
 	github.com/sahilm/fuzzy v0.1.3 // indirect
 	github.com/xo/terminfo v1.0.0 // indirect
 	golang.org/x/sync v0.22.0 // indirect
-	golang.org/x/sys v0.51.0 // indirect
 )

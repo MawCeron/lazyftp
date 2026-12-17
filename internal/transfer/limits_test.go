@@ -35,12 +35,20 @@ func isWalkEnded(msg tea.Msg) bool { _, ok := msg.(walkEnded); return ok }
 // walkAll runs one folder job and returns every message it sent.
 func walkAll(t *testing.T, m *Manager, p *tea.Program, msgs <-chan tea.Msg, job Job) []tea.Msg {
 	t.Helper()
-	go func() {
+	return sendAll(t, p, msgs, func() {
 		if job.Direction == Upload {
 			m.runDir(job)
 		} else {
 			m.runDirDownload(job)
 		}
+	})
+}
+
+// sendAll runs f on its own goroutine and returns every message it sent.
+func sendAll(t *testing.T, p *tea.Program, msgs <-chan tea.Msg, f func()) []tea.Msg {
+	t.Helper()
+	go func() {
+		f()
 		p.Send(walkEnded{})
 	}()
 	return collectUntil(t, msgs, isWalkEnded)
