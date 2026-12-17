@@ -10,6 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/MawCeron/lazyftp/internal/client"
 	"github.com/MawCeron/lazyftp/internal/model"
+	"github.com/MawCeron/lazyftp/internal/shared"
 )
 
 // halfClient writes part of a download and then loses the connection.
@@ -170,5 +171,17 @@ func TestAnUploadReplacesAFileTheServerWillNotRenameOver(t *testing.T) {
 	}
 	if len(c.renamed) != 2 {
 		t.Errorf("renamed %v, want two attempts", c.renamed)
+	}
+}
+
+func TestAFailedMoveKeepsTheUploadedPart(t *testing.T) {
+	denied := errors.New("permission denied")
+	c := &renameClient{renameErr: []error{denied, denied}}
+	m, job, msgs := uploading(t, c)
+	m.run(job)
+	waitFor(t, msgs, func(msg tea.Msg) bool { _, ok := msg.(shared.TransferErrorMsg); return ok })
+	waitFor(t, msgs, isLog("Could not move /srv/report.pdf into place: permission denied. The new file is kept as /srv/.report.pdf.part"))
+	if len(c.deleted) != 1 || c.deleted[0] != "/srv/report.pdf" {
+		t.Errorf("deleted %v, want only [/srv/report.pdf]", c.deleted)
 	}
 }

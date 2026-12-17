@@ -3,6 +3,7 @@ package transfer
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path"
@@ -555,6 +556,12 @@ func (m *Manager) discardPartial(p *tea.Program, job Job) {
 	}
 }
 
+// movedNot is a finished upload that could not be moved into place: its part
+// holds the only complete copy, so it stays.
+type movedNot struct{ error }
+
+func (e movedNot) Unwrap() error { return e.error }
+
 // place moves a finished part to the destination, replacing what is there.
 func (m *Manager) place(job Job) error {
 	if job.Direction == Upload {
@@ -565,7 +572,10 @@ func (m *Manager) place(job Job) error {
 		// deleting the old one first loses nothing; its error is not news, as
 		// the file may not exist.
 		m.client.Delete(job.destPath(), false)
-		return m.client.Rename(job.partPath(), job.destPath())
+		if err := m.client.Rename(job.partPath(), job.destPath()); err != nil {
+			return movedNot{err}
+		}
+		return nil
 	}
 	if info, err := os.Stat(job.destPath()); err == nil {
 		if err := os.Chmod(job.partPath(), info.Mode().Perm()); err != nil {
@@ -653,6 +663,16 @@ func (m *Manager) run(job Job) {
 			p.Send(shared.LogMsg{
 				Message: fmt.Sprintf("Cancelled transfer: %s", filename),
 				Level:   shared.LogInfo,
+			})
+			return
+		}
+		var kept movedNot
+		if errors.As(err, &kept) {
+			err = kept.error
+			p.Send(shared.TransferErrorMsg{ID: id, Filename: filename, Err: err})
+			p.Send(shared.LogMsg{
+				Message: fmt.Sprintf("Could not move %s into place: %v. The new file is kept as %s", job.destPath(), err, job.partPath()),
+				Level:   shared.LogError,
 			})
 			return
 		}
