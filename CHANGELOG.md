@@ -23,6 +23,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A transfer that failed or was cancelled while replacing a file destroyed the original, and
+  could leave a partial file under the final name. Files are now written to a hidden
+  `.<name>.part` next to the destination and moved into place only when complete. A transfer that
+  receives fewer bytes than the listing reported is an error. If the server will not rename over
+  the old file, lazyftp deletes it and renames again; if that also fails, the new file stays as
+  `.<name>.part` and the Log says so. ([#103](https://github.com/MawCeron/lazyftp/issues/103))
 - A transfer that crashed stayed "in progress" in the Processes panel for the rest of the
   session. Its row is now marked as failed.
 

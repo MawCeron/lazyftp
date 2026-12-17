@@ -197,6 +197,16 @@ on its context. `App` keeps the questions in `conflicts` and shows the oldest; a
 becomes the policy for the rest of the folder: the files of one folder job share the policy
 through a pointer, so the answer reaches every level below. A rename always answers one file.
 
+Whatever the answer, a job writes to `partPath()`, a hidden `.<destName>.part` in the destination
+directory. `place` moves it to `destPath()` once the client returns without an error and the last
+count the progress callback reported matches `File.Size`. Only regular files are checked, since a
+symlink's listed size is the link's. Locally `place` uses `os.Rename`, after copying the replaced
+file's permission bits. Remotely it uses `Rename`, and when the server will not rename over a file
+it deletes the file and renames again. By then the part is complete, so if the second rename fails
+the part is kept and the Log says where it is. On a cancel or any other failure, `discardPartial`
+removes the part and leaves the destination alone. `Rename` does not use `posix-rename`, because
+F2 uses the same method and must not overwrite.
+
 ### Adding to the loop
 
 - **A key that only affects one panel** goes in that panel's `Update`. If it needs the application

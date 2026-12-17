@@ -219,7 +219,9 @@ max_transfers = 3
 Press `c` to cancel a transfer. A list of the transfers running or queued opens: `Enter` on one
 asks to confirm, a second `Enter` cancels it and `Esc` goes back. Cancelling a folder stops it at
 its next file and keeps the files already done. A cancelled transfer deletes the partial file it
-left behind and shows as cancelled in the Processes panel, not as an error.
+left behind and shows as cancelled in the Processes panel, not as an error. Every transfer is
+written to a hidden `.<name>.part` file next to the destination and renamed when it is complete,
+so a transfer that fails or is cancelled leaves the file it was replacing as it was.
 
 When a file you transfer already exists at the destination, lazyftp asks before writing anything:
 `o` overwrites it, `s` skips it and `r` transfers it under the first free numbered name
