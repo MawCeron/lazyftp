@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=0,1&height=200&text=lazyftp&fontSize=50&fontAlignY=35&desc=A%20keyboard-driven%20TUI%20client%20for%20FTP%2C%20FTPS%20and%20SFTP&descAlignY=55&fontColor=ffffff" width="100%" />
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:1E1E1E,100:5DCAA5&height=200&text=lazyftp&fontSize=50&fontAlignY=35&desc=A%20keyboard-driven%20TUI%20client%20for%20FTP%2C%20FTPS%20and%20SFTP&descAlignY=55&fontColor=F5F5F0" width="100%" />
 
 <!-- readme-gen:start:badges -->
 [![Release](https://img.shields.io/github/v/release/MawCeron/lazyftp?style=for-the-badge)](https://github.com/MawCeron/lazyftp/releases/latest)
@@ -28,7 +28,7 @@
 
 If you live in the terminal and keep switching to a GUI client just to move files around, **lazyftp** is for you. It is inspired by [lazygit](https://github.com/jesseduffield/lazygit): two panels, real-time progress and everything from the keyboard.
 
-<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=0,1&height=1" width="100%" />
+<img src="https://capsule-render.vercel.app/api?type=rect&color=0:1E1E1E,100:5DCAA5&height=1" width="100%" />
 
 ## Built with
 
@@ -36,7 +36,7 @@ If you live in the terminal and keep switching to a GUI client just to move file
 [![Bubbles](https://img.shields.io/badge/bubbles-v2.1.1-gray?style=for-the-badge)](https://github.com/charmbracelet/bubbles)
 [![Lipgloss](https://img.shields.io/badge/lipgloss-v2.0.6-gray?style=for-the-badge)](https://github.com/charmbracelet/lipgloss)
 
-<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=0,1&height=1" width="100%" />
+<img src="https://capsule-render.vercel.app/api?type=rect&color=0:1E1E1E,100:5DCAA5&height=1" width="100%" />
 
 ## Highlights
 
@@ -128,7 +128,7 @@ fetches that toolchain by itself.
 go install github.com/MawCeron/lazyftp@latest
 ```
 
-<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=0,1&height=1" width="100%" />
+<img src="https://capsule-render.vercel.app/api?type=rect&color=0:1E1E1E,100:5DCAA5&height=1" width="100%" />
 
 ## Usage
 
@@ -317,7 +317,7 @@ explained on the console before anything else, which then waits three seconds an
 with the default colors; the Log keeps the line too. Nothing else is limited. `NO_COLOR` wins over
 any theme, background included.
 
-<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=0,1&height=1" width="100%" />
+<img src="https://capsule-render.vercel.app/api?type=rect&color=0:1E1E1E,100:5DCAA5&height=1" width="100%" />
 
 ## Keybindings
 
@@ -376,7 +376,7 @@ press `?`.
 | `Ctrl+R` | Open the recent connections |
 | `Esc` | Close, or abandon an attempt in progress |
 
-<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=0,1&height=1" width="100%" />
+<img src="https://capsule-render.vercel.app/api?type=rect&color=0:1E1E1E,100:5DCAA5&height=1" width="100%" />
 
 ## Troubleshooting
 
@@ -396,7 +396,7 @@ of the wire: connecting, the host key and authentication method, then `READDIR`,
 **FTPS is refused and the credentials are right.** The server most likely does not offer TLS.
 Connect over `FTP` instead.
 
-<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=0,1&height=1" width="100%" />
+<img src="https://capsule-render.vercel.app/api?type=rect&color=0:1E1E1E,100:5DCAA5&height=1" width="100%" />
 
 ## Architecture
 
@@ -439,7 +439,7 @@ lazyftp/
 └── main.go
 ```
 
-<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=0,1&height=1" width="100%" />
+<img src="https://capsule-render.vercel.app/api?type=rect&color=0:1E1E1E,100:5DCAA5&height=1" width="100%" />
 
 ## Project health
 
@@ -455,7 +455,7 @@ lazyftp/
 > **Overall: 100%.** About 480 test functions, CI on Linux and Windows, a vulnerability scan workflow and a release build, a security policy, and architecture, style and contributing guides. There is no coverage report.
 <!-- readme-gen:end:health -->
 
-<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=0,1&height=1" width="100%" />
+<img src="https://capsule-render.vercel.app/api?type=rect&color=0:1E1E1E,100:5DCAA5&height=1" width="100%" />
 
 ## Roadmap
 
@@ -471,7 +471,7 @@ lazyftp/
 See [ROADMAP.md](ROADMAP.md) for what each release contains and why, or the
 [milestones](https://github.com/MawCeron/lazyftp/milestones) for progress.
 
-<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=0,1&height=1" width="100%" />
+<img src="https://capsule-render.vercel.app/api?type=rect&color=0:1E1E1E,100:5DCAA5&height=1" width="100%" />
 
 ## Documentation
 
@@ -484,7 +484,7 @@ See [ROADMAP.md](ROADMAP.md) for what each release contains and why, or the
 | [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) | Picking up an issue, branching, commits, and what is in scope |
 | [docs/SECURITY.md](docs/SECURITY.md) | How to report a vulnerability privately, and which versions get fixes |
 
-<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=0,1&height=1" width="100%" />
+<img src="https://capsule-render.vercel.app/api?type=rect&color=0:1E1E1E,100:5DCAA5&height=1" width="100%" />
 
 ## Contributing
 
@@ -498,7 +498,7 @@ To report a vulnerability, do not open an issue: follow [SECURITY.md](docs/SECUR
   <img src="https://contrib.rocks/image?repo=MawCeron/lazyftp" alt="Contributors" />
 </a>
 
-<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=0,1&height=1" width="100%" />
+<img src="https://capsule-render.vercel.app/api?type=rect&color=0:1E1E1E,100:5DCAA5&height=1" width="100%" />
 
 ## License
 
@@ -507,7 +507,7 @@ Distributed under the MIT License. See [LICENSE](LICENSE) for more information.
 <!-- readme-gen:start:footer -->
 <div align="center">
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=0,1&height=100&section=footer" width="100%" />
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:1E1E1E,100:5DCAA5&height=100&section=footer" width="100%" />
 
 Built by [Mauricio Cerón Medina](https://github.com/MawCeron)
 
