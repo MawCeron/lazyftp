@@ -54,10 +54,10 @@ borders everything else sits inside.
 and otherwise it opens the quit dialog. Confirming runs `Manager.Stop` in a command, never in
 `Update`, since it blocks. `Stop` cancels every job and waits up to five seconds for them to delete
 their parts; the client disconnects only afterwards, because removing a remote part needs the
-connection. `Manager.Leftovers` lists the parts of transfers still in progress, since `run` tracks
-each one until its cleanup ends; after a `Stop` that gave up, that is what may remain. `main` reads
-it from the final model and prints it to stderr, because the Log disappears with the screen. A
-second `Ctrl+C` skips the wait.
+connection. `Manager.Leftovers` lists what may remain: the parts of transfers still in progress,
+which `run` tracks until its cleanup ends, and the part of an upload kept because it could not be
+moved into place. `main` reads it from the final model and prints it to stderr, because the Log
+disappears with the screen. A second `Ctrl+C` skips the wait.
 
 Inside `client`, `client.go` declares the interface and the dial timeout, `protocol.go` holds the
 protocol type and the factory, and `ftp.go` and `sftp.go` are the two implementations. `sftp.go`

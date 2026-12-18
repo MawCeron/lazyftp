@@ -240,8 +240,9 @@ so a transfer that fails or is cancelled leaves the file it was replacing as it 
 
 Quitting with `q` or `Ctrl+C` while transfers are running or queued asks first and says how many.
 `Enter` cancels them, waits up to 5 seconds for each to delete its partial file, then quits. `Esc`
-goes back, and a second `Ctrl+C` quits at once. If a partial file could not be deleted in time,
-lazyftp prints its path when the screen closes. With nothing in flight, `q` quits immediately.
+goes back, and a second `Ctrl+C` quits at once. If a partial file may remain (one that could not be
+deleted in time, or an upload that could not be moved into place), lazyftp prints its path when
+the screen closes. With nothing in flight, `q` quits immediately.
 
 When a file you transfer already exists at the destination, lazyftp asks before writing anything:
 `o` overwrites it, `s` skips it and `r` transfers it under the first free numbered name
