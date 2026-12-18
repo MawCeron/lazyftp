@@ -230,3 +230,15 @@ func TestTheLeftoversReachTheFinalModel(t *testing.T) {
 		t.Fatalf("Leftovers = %q", got)
 	}
 }
+
+func TestTheQuitDialogShowsOverTheFileInfoBox(t *testing.T) {
+	a, _, _ := withHeldUpload(t)
+	a.width, a.height = 100, 30
+	a.fileInfoOpen, a.fileInfoFile = true, model.FileInfo{Name: "big.bin", Size: 5}
+
+	a, _ = pressAll(a, ctrlC)
+
+	if view := a.render(); !strings.Contains(view, "Quitting cancels it and deletes its partial file.") {
+		t.Fatalf("the quit question is not on screen:\n%s", view)
+	}
+}
