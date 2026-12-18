@@ -218,3 +218,24 @@ func TestTheTickStopsWhenNothingRuns(t *testing.T) {
 		t.Fatalf("a later transfer did not arm the tick again")
 	}
 }
+
+func TestATransferThatResumesAfterALongStallShowsNoNonsenseTime(t *testing.T) {
+	p, clock := pacedPanel(10 << 30)
+	p = step(p, clock, time.Second, mib)
+	for range 60 {
+		p = step(p, clock, time.Second, mib)
+	}
+
+	p = step(p, clock, 0, 2*mib)
+	p.now = clock.Now
+	p, _ = p.Update(shared.TransferProgressMsg{ID: 1, Filename: "big.iso", Current: 3 * mib})
+
+	for _, text := range p.paceTexts(p.transfers[0]) {
+		if strings.Contains(text, "-") {
+			t.Errorf("pace text %q is nonsense", text)
+		}
+	}
+	if got := p.paceTexts(p.transfers[0]); len(got) != 1 {
+		t.Errorf("pace = %q, want the rate alone when the time left is beyond reckoning", got)
+	}
+}

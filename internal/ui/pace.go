@@ -15,6 +15,7 @@ const (
 	paceWeight       = 0.3 // of the newest sample in the smoothed rate
 	paceTicksForETA  = 3
 	paceStalledAfter = 5 * time.Second
+	paceMaxETA       = 100 * time.Hour // beyond this the estimate means nothing
 )
 
 // pace is what a running row remembers to show its rate. The rate is folded in
@@ -98,8 +99,10 @@ func (p ProcessesPanel) paceTexts(t shared.Transfer) []string {
 	}
 	rate := shared.FormatSize(int64(pc.rate)) + "/s"
 	if pc.ticks >= paceTicksForETA && t.Total > t.Current {
-		left := time.Duration(float64(t.Total-t.Current) / pc.rate * float64(time.Second))
-		return []string{rate + "  " + timeLeft(left), rate}
+		// Seconds as a float: a rate that has decayed toward zero would overflow a Duration.
+		if secs := float64(t.Total-t.Current) / pc.rate; secs <= paceMaxETA.Seconds() {
+			return []string{rate + "  " + timeLeft(time.Duration(secs*float64(time.Second))), rate}
+		}
 	}
 	return []string{rate}
 }
