@@ -1,76 +1,91 @@
 <div align="center">
 
-```
-    __                  ______
-   / /___ _____  __  __/ __/ /_____
-  / / __ `/_  / / / / / /_/ __/ __ \
- / / /_/ / / /_/ /_/ / __/ /_/ /_/ /
-/_/\__,_/ /___/\__, /_/  \__/ .___/
-              /____/       /_/
-```
-
-> A simple TUI client for file transfers, inspired by [lazygit](https://github.com/jesseduffield/lazygit).
+<img src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=0,1&height=200&text=lazyftp&fontSize=50&fontAlignY=35&desc=A%20keyboard-driven%20TUI%20client%20for%20FTP%2C%20FTPS%20and%20SFTP&descAlignY=55&fontColor=ffffff" width="100%" />
 
 <!-- readme-gen:start:badges -->
-[![Release](https://img.shields.io/github/v/release/MawCeron/lazyftp?style=for-the-badge&color=0d1117&labelColor=161b22)](https://github.com/MawCeron/lazyftp/releases/latest)
-[![Go](https://img.shields.io/badge/Go-1.26.10+-0d1117?style=for-the-badge&logo=go&labelColor=161b22)](https://go.dev)
-[![Build](https://img.shields.io/github/actions/workflow/status/MawCeron/lazyftp/ci.yml?style=for-the-badge&color=0d1117&labelColor=161b22)](https://github.com/MawCeron/lazyftp/actions)
-[![License](https://img.shields.io/github/license/MawCeron/lazyftp?style=for-the-badge&color=0d1117&labelColor=161b22)](LICENSE)
-[![Stars](https://img.shields.io/github/stars/MawCeron/lazyftp?style=for-the-badge&color=0d1117&labelColor=161b22)](https://github.com/MawCeron/lazyftp/stargazers)
+[![Release](https://img.shields.io/github/v/release/MawCeron/lazyftp?style=for-the-badge)](https://github.com/MawCeron/lazyftp/releases/latest)
+[![Go](https://img.shields.io/badge/Go-1.26.10+-00ADD8?style=for-the-badge&logo=go)](https://go.dev)
+[![Build](https://img.shields.io/github/actions/workflow/status/MawCeron/lazyftp/ci.yml?style=for-the-badge)](https://github.com/MawCeron/lazyftp/actions)
+[![License](https://img.shields.io/github/license/MawCeron/lazyftp?style=for-the-badge)](LICENSE)
 <!-- readme-gen:end:badges -->
+
+<!-- readme-gen:start:tech-stack -->
+<p align="center">
+  <img src="https://skillicons.dev/icons?i=go,linux,windows,apple&theme=dark" alt="Go on Linux, Windows and macOS" />
+</p>
+<!-- readme-gen:end:tech-stack -->
+
+![Stars](https://img.shields.io/github/stars/MawCeron/lazyftp?style=flat&logo=github)
+![Forks](https://img.shields.io/github/forks/MawCeron/lazyftp?style=flat)
+![Issues](https://img.shields.io/github/issues/MawCeron/lazyftp?style=flat)
+![Last commit](https://img.shields.io/github/last-commit/MawCeron/lazyftp?style=flat)
 
 <img src="assets/demo.gif" alt="lazyftp connecting over SFTP, then uploading a local file and downloading a remote one, both panels refreshing live" width="100%">
 
+<sub>Recorded with <a href="https://github.com/charmbracelet/vhs">VHS</a>, see <a href="assets/demo.tape">assets/demo.tape</a>.</sub>
+
 </div>
 
-```console
-$ sudo dpkg -i lazyftp_*_linux_amd64.deb     # or the .rpm, or the archive
-$ lazyftp ana@nas.lan:22                     # connect over SFTP
-$ lazyftp                                    # or open the connection dialog
-```
+If you live in the terminal and keep switching to a GUI client just to move files around, **lazyftp** is for you. It is inspired by [lazygit](https://github.com/jesseduffield/lazygit): two panels, real-time progress and everything from the keyboard.
 
----
+<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=0,1&height=1" width="100%" />
+## Built with
 
-## About
+[![Bubbletea](https://img.shields.io/badge/bubbletea-v2.0.8-gray?style=for-the-badge)](https://github.com/charmbracelet/bubbletea)
+[![Bubbles](https://img.shields.io/badge/bubbles-v2.1.1-gray?style=for-the-badge)](https://github.com/charmbracelet/bubbles)
+[![Lipgloss](https://img.shields.io/badge/lipgloss-v2.0.6-gray?style=for-the-badge)](https://github.com/charmbracelet/lipgloss)
 
-lazyftp brings a familiar TUI experience to file transfers. If you live in the terminal and find
-yourself constantly switching to a GUI client just to move files around — this is for you.
+<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=0,1&height=1" width="100%" />
 
-Dual-pane local/remote navigation, real-time transfer progress, FTP, FTPS and SFTP support, all
-from the keyboard.
+## Highlights
 
-### Built with
+<table>
+<tr>
+<td width="50%" valign="top">
 
-[![Bubbletea](https://img.shields.io/badge/bubbletea-v2.0.8-0d1117?style=for-the-badge&labelColor=161b22)](https://github.com/charmbracelet/bubbletea)
-[![Bubbles](https://img.shields.io/badge/bubbles-v2.1.1-0d1117?style=for-the-badge&labelColor=161b22)](https://github.com/charmbracelet/bubbles)
-[![Lipgloss](https://img.shields.io/badge/lipgloss-v2.0.6-0d1117?style=for-the-badge&labelColor=161b22)](https://github.com/charmbracelet/lipgloss)
+### Three protocols
+FTP, FTPS and SFTP. SFTP works with the ssh-agent, key files and verified host keys, and a session that the server drops reopens itself.
 
----
+</td>
+<td width="50%" valign="top">
 
-## Features
+### Connect in a keystroke
+Favorites, recent connections and the servers in `~/.ssh/config` from one dialog, or `lazyftp user@host` from the shell. Passwords stay in the system keyring.
 
-- FTP, FTPS and SFTP support
-- SFTP with the ssh-agent, key files and verified host keys, and a session that reopens itself if
-  the server drops it
-- Favorites, recent connections and the servers in `~/.ssh/config`, all from the connection
-  dialog; passwords are kept only in the system keyring
-- Connect from the command line: `lazyftp user@host`, or a saved name
-- Dual-pane layout — local and remote side by side, responsive down to an 80x24 terminal
-- File size and modification date, sortable by name, size or date, with the exact byte count and
-  full timestamp a keystroke away when the panel is too narrow to show them
-- Fuzzy filtering and jump-to-path, so a deep or specific file is a few keystrokes away
-- Create, rename and delete files and directories, on either panel
-- Hidden (dot) files are hidden by default, with a per-panel toggle
-- `--highlight-diff` marks entries that differ between Local and Remote
-- Color themes from a file, with Catppuccin Mocha and Latte built in
-- Real-time transfer progress with direction indicators, including recursive directory
-  upload/download
-- Multiple file selection and batch transfers, with direction-independent `U`/`D` shortcuts
-- Keyboard-driven navigation (vim-style + arrow keys)
-- A help screen (`?`) and a context-aware hints bar
-- Scrollable transfer and connection log, and a scrollable process list
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
 
----
+### Two panels
+Local and remote side by side, down to an 80x24 terminal. Sort by name, size or date, filter by fuzzy match, jump to a path, and `--highlight-diff` marks what differs between the two.
+
+</td>
+<td width="50%" valign="top">
+
+### Transfers you can watch
+Real-time progress with the direction shown, recursive directories, and batches of selected files with `U` and `D`, whichever panel you are in.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+### File operations
+Create, rename and delete files and directories on either panel. Hidden files stay hidden until you toggle them, per panel.
+
+</td>
+<td width="50%" valign="top">
+
+### Made for the keyboard
+Vim-style keys and arrows, a help screen on `?`, a hints bar that follows the context, and themes from a file, with Catppuccin Mocha and Latte built in.
+
+</td>
+</tr>
+</table>
+
+A scrollable log keeps every transfer and connection event, and a process list shows what is running.
+
 
 ## Installation
 
@@ -112,7 +127,7 @@ fetches that toolchain by itself.
 go install github.com/MawCeron/lazyftp@latest
 ```
 
----
+<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=0,1&height=1" width="100%" />
 
 ## Usage
 
@@ -301,7 +316,7 @@ explained on the console before anything else, which then waits three seconds an
 with the default colors; the Log keeps the line too. Nothing else is limited. `NO_COLOR` wins over
 any theme, background included.
 
----
+<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=0,1&height=1" width="100%" />
 
 ## Keybindings
 
@@ -360,7 +375,7 @@ press `?`.
 | `Ctrl+R` | Open the recent connections |
 | `Esc` | Close, or abandon an attempt in progress |
 
----
+<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=0,1&height=1" width="100%" />
 
 ## Troubleshooting
 
@@ -380,7 +395,23 @@ of the wire: connecting, the host key and authentication method, then `READDIR`,
 **FTPS is refused and the credentials are right.** The server most likely does not offer TLS.
 Connect over `FTP` instead.
 
----
+<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=0,1&height=1" width="100%" />
+
+## Architecture
+
+<!-- readme-gen:start:architecture -->
+```mermaid
+graph LR
+    UI["ui<br/>screen and keystrokes"] --> Client["client<br/>FTP, FTPS, SFTP"]
+    UI --> Transfer["transfer<br/>background uploads and downloads"]
+    Transfer --> Client
+    UI --> Config["config<br/>config.toml, history, keyring"]
+    Config --> Theme["theme<br/>file format and built-in themes"]
+    SSH["sshconfig<br/>~/.ssh/config hosts"] --> Config
+    UI --> Model["model<br/>FileInfo"]
+    Client --> Model
+```
+<!-- readme-gen:end:architecture -->
 
 ## Project structure
 
@@ -407,7 +438,23 @@ lazyftp/
 └── main.go
 ```
 
----
+<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=0,1&height=1" width="100%" />
+
+## Project health
+
+<!-- readme-gen:start:health -->
+| Category | Status | Score |
+|:---------|:------:|------:|
+| Tests | ████████████████████ | 100% |
+| CI/CD | ████████████████████ | 100% |
+| Security | ████████████████████ | 100% |
+| Type safety | ████████████████████ | 100% |
+| Documentation | ████████████████████ | 100% |
+
+> **Overall: 100%.** About 480 test functions, CI on Linux and Windows, a vulnerability scan workflow and a release build, a security policy, and architecture, style and contributing guides. There is no coverage report.
+<!-- readme-gen:end:health -->
+
+<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=0,1&height=1" width="100%" />
 
 ## Roadmap
 
@@ -423,7 +470,7 @@ lazyftp/
 See [ROADMAP.md](ROADMAP.md) for what each release contains and why, or the
 [milestones](https://github.com/MawCeron/lazyftp/milestones) for progress.
 
----
+<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=0,1&height=1" width="100%" />
 
 ## Documentation
 
@@ -436,7 +483,7 @@ See [ROADMAP.md](ROADMAP.md) for what each release contains and why, or the
 | [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) | Picking up an issue, branching, commits, and what is in scope |
 | [docs/SECURITY.md](docs/SECURITY.md) | How to report a vulnerability privately, and which versions get fixes |
 
----
+<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=0,1&height=1" width="100%" />
 
 ## Contributing
 
@@ -450,8 +497,18 @@ To report a vulnerability, do not open an issue: follow [SECURITY.md](docs/SECUR
   <img src="https://contrib.rocks/image?repo=MawCeron/lazyftp" alt="Contributors" />
 </a>
 
----
+<img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=0,1&height=1" width="100%" />
 
 ## License
 
 Distributed under the MIT License. See [LICENSE](LICENSE) for more information.
+
+<!-- readme-gen:start:footer -->
+<div align="center">
+
+<img src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=0,1&height=100&section=footer" width="100%" />
+
+Built by [Mauricio Cerón Medina](https://github.com/MawCeron)
+
+</div>
+<!-- readme-gen:end:footer -->
