@@ -131,7 +131,7 @@ func (p ProcessesPanel) View(width, height int, active bool) string {
 	if active {
 		borderColor = colorAccent
 	}
-	return borderWithTitle(p.viewport.View(), "Processes", width, height, borderColor)
+	return borderWithTitle(p.viewport.View(), processesTitle(p.transfers, width-5), width, height, borderColor)
 }
 
 func (p ProcessesPanel) renderTransfers() string {
@@ -190,4 +190,40 @@ func renderTransfer(t shared.Transfer, width int) string {
 	}
 
 	return fmt.Sprintf("  %s %s%s\n", name, bar, suffix)
+}
+
+// processesTitle is the panel's border title: how many transfers are done out
+// of all that are listed, and how many failed. Cancelled rows are not counted.
+// What does not fit in maxWidth is dropped, from the end.
+func processesTitle(rows []shared.Transfer, maxWidth int) string {
+	var total, done, failed int
+	for _, t := range rows {
+		switch t.Status {
+		case shared.StatusCancelled:
+			continue
+		case shared.StatusDone:
+			done++
+		case shared.StatusError:
+			failed++
+		}
+		total++
+	}
+	if total == 0 {
+		return "Processes"
+	}
+	figures := fmt.Sprintf("Processes · %d/%d", done, total)
+	forms := []string{figures + " done"}
+	if failed > 0 {
+		forms = []string{
+			figures + " done" + fmt.Sprintf(" · %d failed", failed),
+			figures + fmt.Sprintf(" · %d failed", failed),
+		}
+	}
+	forms = append(forms, figures, "Processes")
+	for _, f := range forms {
+		if runewidth.StringWidth(f) <= maxWidth {
+			return f
+		}
+	}
+	return "Processes"
 }

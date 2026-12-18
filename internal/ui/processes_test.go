@@ -1,10 +1,12 @@
 package ui
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/MawCeron/lazyftp/internal/shared"
 )
@@ -96,5 +98,58 @@ func TestAQueuedTransferIsShownAsQueued(t *testing.T) {
 	}
 	if strings.Contains(row, "cancelled") || strings.Contains(row, iconError()) || strings.Contains(row, "0%") {
 		t.Errorf("a queued transfer looks like something else: %q", row)
+	}
+}
+
+func rows(status shared.TransferStatus, n int) []shared.Transfer {
+	out := make([]shared.Transfer, n)
+	for i := range out {
+		out[i] = shared.Transfer{ID: int64(i + 1), Filename: "f", Total: 10, Status: status}
+	}
+	return out
+}
+
+func TestTheTitleCountsDoneOutOfTotal(t *testing.T) {
+	if got := processesTitle(nil, 80); got != "Processes" {
+		t.Errorf("no rows: %q, want Processes", got)
+	}
+	r := slices.Concat(rows(shared.StatusDone, 3), rows(shared.StatusInProgress, 1), rows(shared.StatusQueued, 1), rows(shared.StatusCancelled, 1))
+	if got, want := processesTitle(r, 80), "Processes · 3/5 done"; got != want {
+		t.Errorf("title = %q, want %q", got, want)
+	}
+	r = append(r, rows(shared.StatusError, 1)...)
+	if got, want := processesTitle(r, 80), "Processes · 3/6 done · 1 failed"; got != want {
+		t.Errorf("title = %q, want %q", got, want)
+	}
+}
+
+func TestTheTitleDropsWhatDoesNotFit(t *testing.T) {
+	r := slices.Concat(rows(shared.StatusDone, 31), rows(shared.StatusQueued, 5), rows(shared.StatusError, 2))
+	forms := []string{
+		"Processes · 31/38 done · 2 failed",
+		"Processes · 31/38 · 2 failed",
+		"Processes · 31/38",
+		"Processes",
+	}
+	for i, want := range forms {
+		if got := processesTitle(r, lipgloss.Width(want)); got != want {
+			t.Errorf("at width %d: %q, want %q", lipgloss.Width(want), got, want)
+		}
+		if i+1 < len(forms) {
+			if got := processesTitle(r, lipgloss.Width(want)-1); got != forms[i+1] {
+				t.Errorf("one cell short of %q: %q, want %q", want, got, forms[i+1])
+			}
+		}
+	}
+	if got := processesTitle(r, 0); got != "Processes" {
+		t.Errorf("at width 0: %q, want Processes", got)
+	}
+}
+
+func TestTheProcessesBorderShowsTheCounts(t *testing.T) {
+	p := NewProcessesPanel().AddTransfer(shared.Transfer{ID: 1, Filename: "a", Total: 1, Status: shared.StatusDone})
+
+	if view := p.View(60, 6, false); !strings.Contains(view, "Processes · 1/1 done") {
+		t.Errorf("the border does not show the counts:\n%s", view)
 	}
 }
