@@ -729,7 +729,13 @@ func (m *Manager) run(job Job) {
 		part += " (on the server)"
 	}
 	m.track(part)
-	defer m.untrack(part)
+	// A part kept because it holds the only copy is still there at exit.
+	keepPart := false
+	defer func() {
+		if !keepPart {
+			m.untrack(part)
+		}
+	}()
 
 	var err error
 	if job.Direction == Download {
@@ -753,6 +759,7 @@ func (m *Manager) run(job Job) {
 		// Checked before a cancel: the part may be the only copy left.
 		var kept movedNot
 		if errors.As(err, &kept) {
+			keepPart = true
 			err = kept.error
 			p.Send(shared.TransferErrorMsg{ID: id, Filename: filename, Err: err})
 			p.Send(shared.LogMsg{

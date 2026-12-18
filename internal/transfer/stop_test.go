@@ -2,6 +2,7 @@ package transfer
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -145,5 +146,18 @@ func TestStopDropsJobsStillQueued(t *testing.T) {
 
 	if m.Active() != 0 {
 		t.Fatalf("%d job(s) still active", m.Active())
+	}
+}
+
+func TestAUploadKeptAsAPartStaysListedAsLeftOver(t *testing.T) {
+	denied := errors.New("permission denied")
+	c := &renameClient{renameErr: []error{denied, denied}}
+	m, job, msgs := uploading(t, c)
+
+	m.run(job)
+	waitFor(t, msgs, isLogWithPrefix("Could not move /srv/report.pdf into place"))
+
+	if got := m.Leftovers(); !slices.Equal(got, []string{"/srv/.report.pdf.part (on the server)"}) {
+		t.Fatalf("Leftovers = %q, want the kept part", got)
 	}
 }
