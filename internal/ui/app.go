@@ -45,6 +45,7 @@ type App struct {
 	fileInfoFile model.FileInfo
 
 	cancelling *cancelDialog
+	quit       *quitDialog
 	enqueueing *conflictDialog
 	// conflicts are the jobs' questions, asked one at a time, oldest first.
 	conflicts []transfer.ConflictMsg
@@ -338,6 +339,9 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.themeFixed = a.themeOnce
 		return a, nil
 
+	case quitReadyMsg:
+		return a.quitNow()
+
 	case themeFallbackMsg:
 		if !a.themeFixed && !a.themeResolved {
 			a.themeResolved = true
@@ -356,10 +360,11 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// "q", it's a control chord that a text field would never receive as
 		// literal input.
 		if msg.String() == "ctrl+c" {
-			if a.client != nil {
-				a.client.Disconnect()
-			}
-			return a, tea.Quit
+			return a.askToQuit()
+		}
+
+		if a.quit != nil {
+			return a.updateQuitDialog(msg)
 		}
 
 		// The host key question holds the connection attempt open, so nothing
@@ -443,10 +448,7 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			(a.connBar.mode != modeForm ||
 				a.connBar.focused != fieldProtocol && a.connBar.focused != fieldPort)
 		if key.Matches(msg, keyQuit) && !jumping && !filtering && !connBarTypingText {
-			if a.client != nil {
-				a.client.Disconnect()
-			}
-			return a, tea.Quit
+			return a.askToQuit()
 		}
 
 		if a.focus != focusConnectionBar && !jumping && !filtering {
@@ -658,6 +660,9 @@ func (a App) render() string {
 		base := lipgloss.JoinVertical(lipgloss.Left, status, blankArea(a.width, panelH), blankArea(a.width, bottomH), hints)
 		// A connection waits on this question, and the dialog is where every
 		// connection starts, so it has to win over the dialog.
+		if a.quit != nil {
+			return a.withOverlay(base, a.quit.View(a.width))
+		}
 		if a.hostKey != nil {
 			return a.withOverlay(base, hostKeyView(*a.hostKey, a.width))
 		}
@@ -728,6 +733,9 @@ func (a App) render() string {
 	// listing stays visible behind it even where the box overlaps it.
 	if a.fileInfoOpen {
 		return a.withOverlay(base, fileInfoView(a.fileInfoFile, a.width))
+	}
+	if a.quit != nil {
+		return a.withOverlay(base, a.quit.View(a.width))
 	}
 	if a.hostKey != nil {
 		return a.withOverlay(base, hostKeyView(*a.hostKey, a.width))
@@ -865,6 +873,8 @@ func (a App) hintsView() string {
 
 	km := footerKeyMap{
 		focus:        a.focus,
+		quitting:     a.quit != nil,
+		stopping:     a.quit != nil && a.quit.stopping,
 		cancelling:   a.cancelling != nil,
 		confirming:   a.cancelling != nil && a.cancelling.confirm.ID != 0,
 		connecting:   a.connecting,

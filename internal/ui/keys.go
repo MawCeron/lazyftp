@@ -106,6 +106,11 @@ var (
 	keyCancelConfirm = key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "yes, cancel"))
 	keyCancelClose   = key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "close"))
 
+	// The question before quitting with transfers in flight.
+	keyQuitConfirm = key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "quit"))
+	keyQuitStay    = key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "stay"))
+	keyQuitNow     = key.NewBinding(key.WithKeys("ctrl+c"), key.WithHelp("ctrl+c", "quit now"))
+
 	// The question about entries that already exist at the destination.
 	keyConflictOverwrite = key.NewBinding(key.WithKeys("o"), key.WithHelp("o", "overwrite"))
 	keyConflictSkip      = key.NewBinding(key.WithKeys("s"), key.WithHelp("s", "skip"))
@@ -129,6 +134,8 @@ type footerKeyMap struct {
 	fileInfoOpen bool
 	cancelling   bool
 	confirming   bool
+	quitting     bool
+	stopping     bool
 	hostKey      bool
 	conflict     []key.Binding
 	barMode      barMode
@@ -140,6 +147,10 @@ type footerKeyMap struct {
 
 func (k footerKeyMap) ShortHelp() []key.Binding {
 	switch {
+	case k.quitting && k.stopping:
+		return []key.Binding{keyQuitNow}
+	case k.quitting:
+		return []key.Binding{keyQuitConfirm, keyQuitStay}
 	case k.hostKey:
 		return []key.Binding{keyHostKeyTrust, keyHostKeyReject}
 	case k.conflict != nil:
