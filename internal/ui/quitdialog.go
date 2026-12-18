@@ -53,6 +53,9 @@ func (a App) askToQuit() (App, tea.Cmd) {
 }
 
 func (a App) quitNow() (App, tea.Cmd) {
+	if a.manager != nil {
+		a.leftover = a.manager.Leftovers()
+	}
 	if a.client != nil {
 		a.client.Disconnect()
 	}

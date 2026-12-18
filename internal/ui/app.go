@@ -46,6 +46,8 @@ type App struct {
 
 	cancelling *cancelDialog
 	quit       *quitDialog
+	// leftover is what quitting may have left behind, for main to report.
+	leftover   []string
 	enqueueing *conflictDialog
 	// conflicts are the jobs' questions, asked one at a time, oldest first.
 	conflicts []transfer.ConflictMsg
@@ -360,6 +362,9 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// "q", it's a control chord that a text field would never receive as
 		// literal input.
 		if msg.String() == "ctrl+c" {
+			if a.quit != nil {
+				return a.quitNow()
+			}
 			return a.askToQuit()
 		}
 

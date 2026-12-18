@@ -196,3 +196,27 @@ func withStuckUpload(t *testing.T) (App, *stuckClient, *transfer.Manager) {
 	a.focus = focusLocal
 	return a, c, m
 }
+
+func TestCtrlCWithTheDialogOpenQuitsAtOnce(t *testing.T) {
+	a, c, _ := withHeldUpload(t)
+
+	_, cmd := pressAll(a, keyMsg("q"), ctrlC)
+
+	if !quits(cmd) || !c.disconnected {
+		t.Fatal("the second ctrl+c did not quit")
+	}
+}
+
+func TestCtrlCWhileStoppingQuitsAtOnce(t *testing.T) {
+	a, c, _ := withStuckUpload(t)
+	a, _ = pressAll(a, keyMsg("q"), enterKey)
+
+	a, cmd := pressAll(a, ctrlC)
+
+	if !quits(cmd) || !c.disconnected {
+		t.Fatal("ctrl+c while stopping did not quit")
+	}
+	if want := "/.big.bin.part (on the server)"; len(a.leftover) != 1 || a.leftover[0] != want {
+		t.Fatalf("leftover %q, want [%q]", a.leftover, want)
+	}
+}
