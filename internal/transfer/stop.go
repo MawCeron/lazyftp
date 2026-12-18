@@ -1,6 +1,9 @@
 package transfer
 
-import "slices"
+import (
+	"slices"
+	"time"
+)
 
 func (m *Manager) track(part string) {
 	m.mu.Lock()
@@ -28,4 +31,18 @@ func (m *Manager) Leftovers() []string {
 	}
 	slices.Sort(parts)
 	return parts
+}
+
+// Stop cancels every job and waits, up to timeout, for each to delete its
+// partial file. It returns what may still be left behind. It blocks, so it
+// belongs in a command, never in Update.
+func (m *Manager) Stop(timeout time.Duration) []string {
+	for _, j := range m.Jobs() {
+		m.Cancel(j.ID)
+	}
+	deadline := time.Now().Add(timeout)
+	for m.Active() != 0 && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	return m.Leftovers()
 }
