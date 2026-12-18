@@ -29,6 +29,7 @@
 If you live in the terminal and keep switching to a GUI client just to move files around, **lazyftp** is for you. It is inspired by [lazygit](https://github.com/jesseduffield/lazygit): two panels, real-time progress and everything from the keyboard.
 
 <img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=0,1&height=1" width="100%" />
+
 ## Built with
 
 [![Bubbletea](https://img.shields.io/badge/bubbletea-v2.0.8-gray?style=for-the-badge)](https://github.com/charmbracelet/bubbletea)
