@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
+
 	"github.com/MawCeron/lazyftp/internal/shared"
 )
 
@@ -169,5 +171,50 @@ func TestTheTimeIsDroppedBeforeTheRateWhenTheRowIsNarrow(t *testing.T) {
 		if row, plain := renderTransfer(running, both, width), renderTransfer(running, nil, width); row != plain {
 			t.Errorf("at %d the pace should be dropped: %q", width, row)
 		}
+	}
+}
+
+func start(a App, id int64) (App, tea.Cmd) {
+	m, cmd := a.Update(shared.TransferStartMsg{Transfer: shared.Transfer{ID: id, Filename: "big.iso", Total: 10, Status: shared.StatusInProgress}})
+	return m.(App), cmd
+}
+
+func tick(a App) (App, tea.Cmd) {
+	m, cmd := a.Update(paceTickMsg{})
+	return m.(App), cmd
+}
+
+func TestTheFirstRunningRowArmsTheTick(t *testing.T) {
+	a := NewApp(nil, false, nil, "dev", false)
+
+	a, cmd := start(a, 1)
+
+	if !a.pacing || cmd == nil {
+		t.Fatalf("pacing = %v, cmd = %v; want the tick armed", a.pacing, cmd)
+	}
+}
+
+func TestTheTickRearmsWhileARowRuns(t *testing.T) {
+	a, _ := start(NewApp(nil, false, nil, "dev", false), 1)
+
+	a, cmd := tick(a)
+
+	if !a.pacing || cmd == nil {
+		t.Fatalf("pacing = %v, cmd = %v; want the tick to go on", a.pacing, cmd)
+	}
+}
+
+func TestTheTickStopsWhenNothingRuns(t *testing.T) {
+	a, _ := start(NewApp(nil, false, nil, "dev", false), 1)
+	m, _ := a.Update(shared.TransferDoneMsg{ID: 1, Filename: "big.iso"})
+
+	a, cmd := tick(m.(App))
+
+	if a.pacing || cmd != nil {
+		t.Fatalf("pacing = %v, cmd = %v; want the tick stopped", a.pacing, cmd)
+	}
+	a, cmd = start(a, 2)
+	if !a.pacing || cmd == nil {
+		t.Fatalf("a later transfer did not arm the tick again")
 	}
 }

@@ -71,7 +71,10 @@ type App struct {
 	local     Panel
 	remote    Panel
 	processes ProcessesPanel
-	log       LogPanel
+	// pacing is whether the one-second tick that refreshes the transfer rates
+	// is scheduled. It runs only while a row is in progress.
+	pacing bool
+	log    LogPanel
 
 	connected    bool
 	connUser     string
@@ -619,9 +622,22 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case shared.TransferCancelledMsg:
 		return a.handleTransferCancelled(msg)
+
+	case paceTickMsg:
+		a.processes = a.processes.Tick()
+		a.pacing = a.processes.running()
+		if !a.pacing {
+			return a, nil
+		}
+		return a, paceTick()
 	}
 
 	a.processes, _ = a.processes.Update(msg)
+	var arm tea.Cmd
+	if !a.pacing && a.processes.running() {
+		a.pacing = true
+		arm = paceTick()
+	}
 	a.log, _ = a.log.Update(msg)
 
 	switch a.focus {
@@ -637,7 +653,7 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.processes, cmd = a.processes.UpdateFocused(msg)
 	}
 
-	return a, cmd
+	return a, tea.Batch(cmd, arm)
 }
 
 func (a App) View() tea.View {
