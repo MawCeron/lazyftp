@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
@@ -14,6 +15,10 @@ import (
 type ProcessesPanel struct {
 	transfers []shared.Transfer
 	viewport  viewport.Model
+
+	pace map[int64]*pace
+	// now is replaced in tests; nil is time.Now.
+	now func() time.Time
 }
 
 func NewProcessesPanel() ProcessesPanel {
@@ -22,6 +27,9 @@ func NewProcessesPanel() ProcessesPanel {
 
 func (p ProcessesPanel) AddTransfer(t shared.Transfer) ProcessesPanel {
 	p.transfers = append(p.transfers, t)
+	if t.Status == shared.StatusInProgress {
+		p = p.startPace(t.ID, t.Current)
+	}
 	return p.refreshViewport()
 }
 
@@ -31,6 +39,10 @@ func (p ProcessesPanel) UpdateTransfer(id int64, current int64) ProcessesPanel {
 			p.transfers[i].Current = current
 			if t.Status == shared.StatusQueued {
 				p.transfers[i].Status = shared.StatusInProgress
+				p = p.startPace(id, 0)
+			}
+			if pc := p.pace[id]; pc != nil && current > t.Current {
+				pc.lastMove = p.clock()
 			}
 			if current >= t.Total && t.Total > 0 {
 				p.transfers[i].Status = shared.StatusDone
