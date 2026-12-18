@@ -38,7 +38,7 @@ func TestACancelledTransferIsNotShownAsAnError(t *testing.T) {
 	if got := p.transfers[0].Status; got != shared.StatusCancelled {
 		t.Fatalf("status = %v, want StatusCancelled", got)
 	}
-	row := renderTransfer(p.transfers[0], 60)
+	row := renderTransfer(p.transfers[0], nil, 60)
 	if !strings.Contains(row, "cancelled") {
 		t.Errorf("row %q does not say it was cancelled", row)
 	}
@@ -91,7 +91,7 @@ func TestAQueuedTransferBecomesInProgressOnItsFirstProgress(t *testing.T) {
 }
 
 func TestAQueuedTransferIsShownAsQueued(t *testing.T) {
-	row := renderTransfer(shared.Transfer{ID: 1, Filename: "big.iso", Total: 100, Status: shared.StatusQueued}, 60)
+	row := renderTransfer(shared.Transfer{ID: 1, Filename: "big.iso", Total: 100, Status: shared.StatusQueued}, nil, 60)
 
 	if !strings.Contains(row, "queued") {
 		t.Errorf("a queued transfer does not say so: %q", row)

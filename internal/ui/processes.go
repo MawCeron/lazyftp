@@ -153,12 +153,14 @@ func (p ProcessesPanel) renderTransfers() string {
 	innerWidth := p.viewport.Width()
 	rows := make([]string, len(p.transfers))
 	for i, t := range p.transfers {
-		rows[i] = renderTransfer(t, innerWidth)
+		rows[i] = renderTransfer(t, p.paceTexts(t), innerWidth)
 	}
 	return strings.Join(rows, "\n")
 }
 
-func renderTransfer(t shared.Transfer, width int) string {
+// renderTransfer draws a row. pace lists ways to write its rate, longest first;
+// the first that leaves the bar 8 cells is shown, and none if none does.
+func renderTransfer(t shared.Transfer, pace []string, width int) string {
 	dirSymbol := iconUpload()
 	if t.Direction == shared.DirectionDownload {
 		dirSymbol = iconDownload()
@@ -168,7 +170,17 @@ func renderTransfer(t shared.Transfer, width int) string {
 	name := runewidth.Truncate(printable(t.Filename), maxName, "...")
 	name = runewidth.FillRight(name, maxName)
 
+	extra := ""
+	for _, text := range pace {
+		if width-maxName-12-(runewidth.StringWidth(text)+2) >= 8 {
+			extra = text
+			break
+		}
+	}
 	barWidth := width - maxName - 12
+	if extra != "" {
+		barWidth -= runewidth.StringWidth(extra) + 2
+	}
 	if barWidth < 4 {
 		barWidth = 4
 	}
@@ -199,6 +211,14 @@ func renderTransfer(t shared.Transfer, width int) string {
 	case shared.StatusQueued:
 		suffix = " queued"
 		bar = lipgloss.NewStyle().Foreground(colorMuted).Render(bar)
+	}
+
+	if extra != "" {
+		style := lipgloss.NewStyle().Foreground(colorMuted)
+		if extra == "stalled" {
+			style = lipgloss.NewStyle().Foreground(colorError)
+		}
+		suffix += "  " + style.Render(extra)
 	}
 
 	return fmt.Sprintf("  %s %s%s\n", name, bar, suffix)

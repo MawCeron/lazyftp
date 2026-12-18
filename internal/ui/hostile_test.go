@@ -65,7 +65,7 @@ func TestAHostileNameIsNotDrawnInTheFileInfoBox(t *testing.T) {
 }
 
 func TestAHostileNameIsNotDrawnInTheProcessesPanel(t *testing.T) {
-	row := renderTransfer(shared.Transfer{ID: 1, Filename: hostileName, Total: 10}, 60)
+	row := renderTransfer(shared.Transfer{ID: 1, Filename: hostileName, Total: 10}, nil, 60)
 
 	requireNoHostileBytes(t, "a transfer row", row)
 }
