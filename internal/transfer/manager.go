@@ -88,6 +88,7 @@ type Manager struct {
 	limits  Limits
 	running int
 	queue   []queued
+	parts   map[string]struct{}
 
 	// freeSpace is replaced in tests.
 	freeSpace func(dir string) (uint64, error)
@@ -721,6 +722,14 @@ func (m *Manager) run(job Job) {
 			Current:  current,
 		})
 	}
+
+	// Dropped after the cleanup below, so what stays listed may be left behind.
+	part := job.partPath()
+	if job.Direction == Upload {
+		part += " (on the server)"
+	}
+	m.track(part)
+	defer m.untrack(part)
 
 	var err error
 	if job.Direction == Download {
