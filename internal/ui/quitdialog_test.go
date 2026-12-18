@@ -220,3 +220,13 @@ func TestCtrlCWhileStoppingQuitsAtOnce(t *testing.T) {
 		t.Fatalf("leftover %q, want [%q]", a.leftover, want)
 	}
 }
+
+func TestTheLeftoversReachTheFinalModel(t *testing.T) {
+	a := NewApp(nil, false, nil, "dev", false)
+
+	model, _ := a.Update(quitReadyMsg{leftover: []string{"/pub/.x.part (on the server)"}})
+
+	if got := model.(App).Leftovers(); len(got) != 1 || got[0] != "/pub/.x.part (on the server)" {
+		t.Fatalf("Leftovers = %q", got)
+	}
+}

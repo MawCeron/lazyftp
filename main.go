@@ -111,9 +111,24 @@ func main() {
 	}
 	p = tea.NewProgram(app)
 
-	if _, err := p.Run(); err != nil {
+	final, err := p.Run()
+	if err != nil {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		os.Exit(1)
+	}
+	if app, ok := final.(ui.App); ok {
+		reportLeftovers(os.Stderr, app.Leftovers())
+	}
+}
+
+// reportLeftovers says which partial files quitting may have left behind.
+func reportLeftovers(w io.Writer, parts []string) {
+	if len(parts) == 0 {
+		return
+	}
+	fmt.Fprintln(w, "lazyftp: these partial files may remain:")
+	for _, part := range parts {
+		fmt.Fprintf(w, "  %s\n", part)
 	}
 }
 

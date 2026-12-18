@@ -52,6 +52,9 @@ func (a App) askToQuit() (App, tea.Cmd) {
 	return a.quitNow()
 }
 
+// Leftovers are the partial files quitting may have left behind.
+func (a App) Leftovers() []string { return a.leftover }
+
 func (a App) quitNow() (App, tea.Cmd) {
 	if a.manager != nil {
 		a.leftover = a.manager.Leftovers()

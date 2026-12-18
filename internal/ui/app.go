@@ -342,7 +342,9 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return a, nil
 
 	case quitReadyMsg:
-		return a.quitNow()
+		a, cmd := a.quitNow()
+		a.leftover = msg.leftover
+		return a, cmd
 
 	case themeFallbackMsg:
 		if !a.themeFixed && !a.themeResolved {

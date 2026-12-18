@@ -73,3 +73,19 @@ func TestTheLogFileIsNotReadableByOtherUsers(t *testing.T) {
 		}
 	})
 }
+
+func TestReportLeftoversListsEachPath(t *testing.T) {
+	var out bytes.Buffer
+	reportLeftovers(&out, []string{"/home/ana/dl/.big.iso.part", "/pub/.photo.jpg.part (on the server)"})
+
+	want := "lazyftp: these partial files may remain:\n  /home/ana/dl/.big.iso.part\n  /pub/.photo.jpg.part (on the server)\n"
+	if out.String() != want {
+		t.Fatalf("wrote %q, want %q", out.String(), want)
+	}
+
+	out.Reset()
+	reportLeftovers(&out, nil)
+	if out.Len() != 0 {
+		t.Fatalf("wrote %q for nothing left", out.String())
+	}
+}
