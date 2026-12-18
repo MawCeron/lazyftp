@@ -47,7 +47,17 @@ browser used for both sides. `connectionbar.go` is the form at the top. `process
 `log.go` are the two bottom panels. `canceldialog.go` is the list `c` opens, which reads
 `Manager.Jobs` and cancels through `Manager.Cancel`. `conflictdialog.go` holds the two questions
 about files that already exist: the one asked before a batch is queued, and the one a running job
-asks. `helpers.go` draws the borders everything else sits inside.
+asks. `quitdialog.go` asks before quitting with transfers in flight. `helpers.go` draws the
+borders everything else sits inside.
+
+`q` and `Ctrl+C` both go through `App.askToQuit`: with `Manager.Active()` at zero it quits at once,
+and otherwise it opens the quit dialog. Confirming runs `Manager.Stop` in a command, never in
+`Update`, since it blocks. `Stop` cancels every job and waits up to five seconds for them to delete
+their parts; the client disconnects only afterwards, because removing a remote part needs the
+connection. `Manager.Leftovers` lists the parts of transfers still in progress, since `run` tracks
+each one until its cleanup ends; after a `Stop` that gave up, that is what may remain. `main` reads
+it from the final model and prints it to stderr, because the Log disappears with the screen. A
+second `Ctrl+C` skips the wait.
 
 Inside `client`, `client.go` declares the interface and the dial timeout, `protocol.go` holds the
 protocol type and the factory, and `ftp.go` and `sftp.go` are the two implementations. `sftp.go`

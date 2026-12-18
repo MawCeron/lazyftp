@@ -35,6 +35,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   rename over the old file, lazyftp deletes it and renames again; if that also fails, the new file
   stays as `.<name>.part` and the Log says so. Over SFTP, a replaced file keeps its permissions.
   ([#103](https://github.com/MawCeron/lazyftp/issues/103))
+- Quitting with transfers running killed them without asking and left their partial files behind.
+  `q` and `Ctrl+C` now ask first and say how many are affected. Confirming cancels them, waits up
+  to 5 seconds for each to delete its partial file, and lists any that remain when lazyftp exits.
+  ([#47](https://github.com/MawCeron/lazyftp/issues/47))
 - A transfer that crashed stayed "in progress" in the Processes panel for the rest of the
   session. Its row is now marked as failed.
 

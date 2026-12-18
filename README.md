@@ -238,6 +238,11 @@ left behind and shows as cancelled in the Processes panel, not as an error. Ever
 written to a hidden `.<name>.part` file next to the destination and renamed when it is complete,
 so a transfer that fails or is cancelled leaves the file it was replacing as it was.
 
+Quitting with `q` or `Ctrl+C` while transfers are running or queued asks first and says how many.
+`Enter` cancels them, waits up to 5 seconds for each to delete its partial file, then quits. `Esc`
+goes back, and a second `Ctrl+C` quits at once. If a partial file could not be deleted in time,
+lazyftp prints its path when the screen closes. With nothing in flight, `q` quits immediately.
+
 When a file you transfer already exists at the destination, lazyftp asks before writing anything:
 `o` overwrites it, `s` skips it and `r` transfers it under the first free numbered name
 (`report.pdf.1`, then `report.pdf.2`). When several files in a batch exist, `a` gives the same
@@ -301,8 +306,8 @@ press `?`.
 | `Shift+Tab` | Switch between the Local/Remote group and the Log/Processes group |
 | `U` / `D` | Upload / download whichever side has marked files, regardless of focus |
 | `c` | Cancel a transfer: pick it from the ones running or queued, then confirm |
-| `q` / `Q` | Quit |
-| `Ctrl+C` | Quit from anywhere, including the dialogs |
+| `q` / `Q` | Quit; asks first if transfers are running |
+| `Ctrl+C` | Quit from anywhere, including the dialogs. With transfers running it asks first; pressed again, it quits at once |
 
 ### File panels (Local, Remote)
 
