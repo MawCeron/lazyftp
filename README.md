@@ -1,21 +1,33 @@
 <div align="center">
 
-# lazyftp
+```
+    __                  ______
+   / /___ _____  __  __/ __/ /_____
+  / / __ `/_  / / / / / /_/ __/ __ \
+ / / /_/ / / /_/ /_/ / __/ /_/ /_/ /
+/_/\__,_/ /___/\__, /_/  \__/ .___/
+              /____/       /_/
+```
 
-A simple, keyboard-driven TUI FTP, FTPS and SFTP client inspired by
-[lazygit](https://github.com/jesseduffield/lazygit).
+> A simple TUI client for file transfers, inspired by [lazygit](https://github.com/jesseduffield/lazygit).
 
-[![Release](https://img.shields.io/github/v/release/MawCeron/lazyftp?style=for-the-badge)](https://github.com/MawCeron/lazyftp/releases/latest)
-[![Go](https://img.shields.io/badge/Go-1.26.10+-00ADD8?style=for-the-badge&logo=go)](https://go.dev)
-[![Build](https://img.shields.io/github/actions/workflow/status/MawCeron/lazyftp/ci.yml?style=for-the-badge)](https://github.com/MawCeron/lazyftp/actions)
-[![License](https://img.shields.io/github/license/MawCeron/lazyftp?style=for-the-badge)](LICENSE)
-[![Stars](https://img.shields.io/github/stars/MawCeron/lazyftp?style=for-the-badge)](https://github.com/MawCeron/lazyftp/stargazers)
+<!-- readme-gen:start:badges -->
+[![Release](https://img.shields.io/github/v/release/MawCeron/lazyftp?style=for-the-badge&color=0d1117&labelColor=161b22)](https://github.com/MawCeron/lazyftp/releases/latest)
+[![Go](https://img.shields.io/badge/Go-1.26.10+-0d1117?style=for-the-badge&logo=go&labelColor=161b22)](https://go.dev)
+[![Build](https://img.shields.io/github/actions/workflow/status/MawCeron/lazyftp/ci.yml?style=for-the-badge&color=0d1117&labelColor=161b22)](https://github.com/MawCeron/lazyftp/actions)
+[![License](https://img.shields.io/github/license/MawCeron/lazyftp?style=for-the-badge&color=0d1117&labelColor=161b22)](LICENSE)
+[![Stars](https://img.shields.io/github/stars/MawCeron/lazyftp?style=for-the-badge&color=0d1117&labelColor=161b22)](https://github.com/MawCeron/lazyftp/stargazers)
+<!-- readme-gen:end:badges -->
 
 <img src="assets/demo.gif" alt="lazyftp connecting over SFTP, then uploading a local file and downloading a remote one, both panels refreshing live" width="100%">
 
-<sub>Recorded with <a href="https://github.com/charmbracelet/vhs">VHS</a> — see <a href="assets/demo.tape">assets/demo.tape</a>.</sub>
-
 </div>
+
+```console
+$ sudo dpkg -i lazyftp_*_linux_amd64.deb     # or the .rpm, or the archive
+$ lazyftp ana@nas.lan:22                     # connect over SFTP
+$ lazyftp                                    # or open the connection dialog
+```
 
 ---
 
@@ -29,9 +41,9 @@ from the keyboard.
 
 ### Built with
 
-[![Bubbletea](https://img.shields.io/badge/bubbletea-v2.0.8-gray?style=for-the-badge)](https://github.com/charmbracelet/bubbletea)
-[![Bubbles](https://img.shields.io/badge/bubbles-v2.1.1-gray?style=for-the-badge)](https://github.com/charmbracelet/bubbles)
-[![Lipgloss](https://img.shields.io/badge/lipgloss-v2.0.6-gray?style=for-the-badge)](https://github.com/charmbracelet/lipgloss)
+[![Bubbletea](https://img.shields.io/badge/bubbletea-v2.0.8-0d1117?style=for-the-badge&labelColor=161b22)](https://github.com/charmbracelet/bubbletea)
+[![Bubbles](https://img.shields.io/badge/bubbles-v2.1.1-0d1117?style=for-the-badge&labelColor=161b22)](https://github.com/charmbracelet/bubbles)
+[![Lipgloss](https://img.shields.io/badge/lipgloss-v2.0.6-0d1117?style=for-the-badge&labelColor=161b22)](https://github.com/charmbracelet/lipgloss)
 
 ---
 
