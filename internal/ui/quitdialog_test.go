@@ -17,6 +17,12 @@ var (
 	ctrlC    = tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl}
 )
 
+// roomy is a terminal big enough to show the quit dialog.
+func roomy(a App) App {
+	a.width, a.height = 100, 30
+	return a
+}
+
 // quits runs cmd and reports whether it ended the program.
 func quits(cmd tea.Cmd) bool {
 	if cmd == nil {
@@ -105,6 +111,7 @@ func TestEscKeepsTheTransferRunning(t *testing.T) {
 
 func TestEnterCancelsTheTransferAndQuitsOnceItIsGone(t *testing.T) {
 	a, c, m := withHeldUpload(t)
+	a = roomy(a)
 
 	a, cmd := pressAll(a, keyMsg("q"), enterKey)
 
@@ -131,6 +138,7 @@ func TestEnterCancelsTheTransferAndQuitsOnceItIsGone(t *testing.T) {
 
 func TestEnterWhileStoppingDoesNothing(t *testing.T) {
 	a, _, _ := withHeldUpload(t)
+	a = roomy(a)
 	a, _ = pressAll(a, keyMsg("q"), enterKey)
 
 	_, cmd := pressAll(a, enterKey)
@@ -142,6 +150,7 @@ func TestEnterWhileStoppingDoesNothing(t *testing.T) {
 
 func TestConfirmingAfterTheTransfersEndedStillQuits(t *testing.T) {
 	a, c, m := withHeldUpload(t)
+	a = roomy(a)
 	a, _ = pressAll(a, keyMsg("q"))
 	close(c.release)
 	waitUntilIdle(t, m)
@@ -209,6 +218,7 @@ func TestCtrlCWithTheDialogOpenQuitsAtOnce(t *testing.T) {
 
 func TestCtrlCWhileStoppingQuitsAtOnce(t *testing.T) {
 	a, c, _ := withStuckUpload(t)
+	a = roomy(a)
 	a, _ = pressAll(a, keyMsg("q"), enterKey)
 
 	a, cmd := pressAll(a, ctrlC)
@@ -284,6 +294,7 @@ func TestLosingTheConnectionClosesTheQuitDialog(t *testing.T) {
 
 func TestTheQuitDialogStaysWhileStoppingWhenTheConnectionIsLost(t *testing.T) {
 	a, _, _ := withStuckUpload(t)
+	a = roomy(a)
 	a, _ = pressAll(a, keyMsg("q"), enterKey)
 
 	a = a.closeConnection()
@@ -291,5 +302,17 @@ func TestTheQuitDialogStaysWhileStoppingWhenTheConnectionIsLost(t *testing.T) {
 
 	if a.quit == nil || !a.quit.stopping {
 		t.Fatal("the stop in progress lost its dialog")
+	}
+}
+
+func TestEnterDoesNothingWhenTheTerminalIsTooSmallToShowTheQuestion(t *testing.T) {
+	a, _, _ := withHeldUpload(t)
+	a.width, a.height = 10, 4
+	a, _ = pressAll(a, keyMsg("q"))
+
+	a, cmd := pressAll(a, enterKey)
+
+	if cmd != nil || a.quit == nil || a.quit.stopping {
+		t.Fatalf("Enter acted on a question nobody can read: %+v", a.quit)
 	}
 }

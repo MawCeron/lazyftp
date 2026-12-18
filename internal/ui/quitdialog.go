@@ -89,6 +89,10 @@ func (a App) updateQuitDialog(msg tea.KeyPressMsg) (App, tea.Cmd) {
 	if a.quit.stopping {
 		return a, nil
 	}
+	if a.tooSmall() && !key.Matches(msg, keyQuitStay) {
+		// The question is not on screen, so nothing may answer it.
+		return a, nil
+	}
 	switch {
 	case key.Matches(msg, keyQuitConfirm):
 		if a.manager == nil {
