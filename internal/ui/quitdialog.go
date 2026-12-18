@@ -36,11 +36,31 @@ func (d quitDialog) View(maxWidth int) string {
 		}
 		return modalBox("Quit", text.Render(fmt.Sprintf("Stopping %d %s...   (Ctrl+C quits now)", d.n, noun)), maxWidth)
 	}
+	if d.n == 0 {
+		return modalBox("Quit", text.Render("No transfers are running.\n\nEnter quit   Esc stay"), maxWidth)
+	}
 	count, effect := fmt.Sprintf("%d transfers are running or queued.", d.n), "Quitting cancels them and deletes their partial files."
 	if d.n == 1 {
 		count, effect = "1 transfer is running or queued.", "Quitting cancels it and deletes its partial file."
 	}
 	return modalBox("Quit", text.Render(strings.Join([]string{count, effect, "", "Enter quit   Esc stay"}, "\n")), maxWidth)
+}
+
+// refreshQuitDialog keeps the count of the question on screen current, and
+// drops a question about transfers whose connection is gone. A stop already
+// under way is left alone.
+func (a App) refreshQuitDialog() App {
+	if a.quit == nil || a.quit.stopping {
+		return a
+	}
+	if a.manager == nil {
+		a.quit = nil
+		return a
+	}
+	d := *a.quit
+	d.n = a.manager.Active()
+	a.quit = &d
+	return a
 }
 
 // askToQuit quits at once when nothing is in flight, and otherwise asks.

@@ -318,6 +318,7 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	a = a.drainProtoLog()
 	a = a.refreshCancelDialog()
 	a = a.refreshConflicts()
+	a = a.refreshQuitDialog()
 
 	switch msg := msg.(type) {
 

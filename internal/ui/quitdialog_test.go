@@ -242,3 +242,54 @@ func TestTheQuitDialogShowsOverTheFileInfoBox(t *testing.T) {
 		t.Fatalf("the quit question is not on screen:\n%s", view)
 	}
 }
+
+type nothingMsg struct{}
+
+func TestTheQuitDialogFollowsTheCountOfTransfers(t *testing.T) {
+	a, c, m := withHeldUpload(t)
+	ids, _ := m.Enqueue([]transfer.Job{{File: model.FileInfo{Name: "other.bin"}, LocalPath: t.TempDir(), RemotePath: "/", Direction: transfer.Upload}})
+	a, _ = pressAll(a, keyMsg("q"))
+	if a.quit.n != 2 {
+		t.Fatalf("the dialog counts %d, want 2", a.quit.n)
+	}
+
+	m.Cancel(ids[0])
+	for deadline := time.Now().Add(5 * time.Second); m.Active() != 1 && time.Now().Before(deadline); {
+		time.Sleep(time.Millisecond)
+	}
+	a, _ = pressAll(a, nothingMsg{})
+	if a.quit.n != 1 {
+		t.Fatalf("after one ended the dialog counts %d, want 1", a.quit.n)
+	}
+
+	close(c.release)
+	waitUntilIdle(t, m)
+	a, _ = pressAll(a, nothingMsg{})
+	if view := a.quit.View(80); !strings.Contains(view, "No transfers are running.") || !strings.Contains(view, "Enter quit   Esc stay") {
+		t.Fatalf("with nothing left the dialog reads:\n%s", view)
+	}
+}
+
+func TestLosingTheConnectionClosesTheQuitDialog(t *testing.T) {
+	a, _, _ := withHeldUpload(t)
+	a, _ = pressAll(a, keyMsg("q"))
+
+	a = a.closeConnection()
+	a, _ = pressAll(a, nothingMsg{})
+
+	if a.quit != nil {
+		t.Fatal("the dialog still asks about transfers of a connection that is gone")
+	}
+}
+
+func TestTheQuitDialogStaysWhileStoppingWhenTheConnectionIsLost(t *testing.T) {
+	a, _, _ := withStuckUpload(t)
+	a, _ = pressAll(a, keyMsg("q"), enterKey)
+
+	a = a.closeConnection()
+	a, _ = pressAll(a, nothingMsg{})
+
+	if a.quit == nil || !a.quit.stopping {
+		t.Fatal("the stop in progress lost its dialog")
+	}
+}
