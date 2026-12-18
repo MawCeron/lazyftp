@@ -110,9 +110,18 @@ func TestAPanickingTransferDoesNotTakeTheProcessDown(t *testing.T) {
 
 // recorder is a tea.Model that hands every message to a channel, so a test can
 // see what a transfer sent to the program.
-type recorder struct{ msgs chan tea.Msg }
+type recorder struct {
+	msgs chan tea.Msg
+	// ready, when set, is closed once the program is running.
+	ready chan struct{}
+}
 
-func (recorder) Init() tea.Cmd { return nil }
+func (r recorder) Init() tea.Cmd {
+	if r.ready == nil {
+		return nil
+	}
+	return func() tea.Msg { close(r.ready); return nil }
+}
 func (r recorder) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	r.msgs <- msg
 	return r, nil
@@ -167,7 +176,7 @@ func TestAPanickingTransferMarksItsOwnRowAsFailed(t *testing.T) {
 // sent to it.
 func startRecordingProgram(t *testing.T) (*tea.Program, <-chan tea.Msg) {
 	t.Helper()
-	r := recorder{msgs: make(chan tea.Msg, 64)}
+	r := recorder{msgs: make(chan tea.Msg, 64), ready: make(chan struct{})}
 	p := tea.NewProgram(r,
 		tea.WithInput(strings.NewReader("")),
 		tea.WithOutput(io.Discard),
@@ -176,6 +185,12 @@ func startRecordingProgram(t *testing.T) (*tea.Program, <-chan tea.Msg) {
 		tea.WithoutSignals(),
 	)
 	go p.Run()
+	// Quitting a program that has not started yet races Run against Wait.
+	select {
+	case <-r.ready:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the program never started")
+	}
 	t.Cleanup(func() {
 		p.Quit()
 		p.Wait()
