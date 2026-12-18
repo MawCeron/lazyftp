@@ -25,6 +25,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   by default. The limits are `max_transfer_depth`, `max_transfer_entries` and `max_transfer_bytes`
   in `config.toml`. Before each download, lazyftp checks that the file fits on the local disk.
   ([#104](https://github.com/MawCeron/lazyftp/issues/104))
+- The Processes panel title shows how many transfers are done out of all it lists, for example
+  `Processes · 31/38 done`, and how many failed. Queueing a batch logs how many files and folders
+  it holds. ([#88](https://github.com/MawCeron/lazyftp/issues/88))
+- Running transfers show their speed and the estimated time left in the Processes panel, refreshed
+  once a second. A transfer that moves no data for 5 seconds shows `stalled`.
+  ([#46](https://github.com/MawCeron/lazyftp/issues/46))
+
+### Changed
+
+- The Log line for a finished transfer now says whether it was an upload or a download, how large
+  the file was and how long it took, for example `Uploaded report.pdf: 45.2 MB in 3.2s`. A folder
+  transfer ends with one summary line that counts its files, its failures and its skipped files.
+  ([#87](https://github.com/MawCeron/lazyftp/issues/87))
 
 ### Fixed
 

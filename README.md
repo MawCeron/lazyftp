@@ -65,7 +65,7 @@ Local and remote side by side, down to an 80x24 terminal. Sort by name, size or 
 <td width="50%" valign="top">
 
 ### Transfers you can watch
-Real-time progress with the direction shown, recursive directories, and batches of selected files with `U` and `D`, whichever panel you are in.
+Real-time progress with the direction, speed and time left shown, recursive directories, and batches of selected files with `U` and `D`, whichever panel you are in.
 
 </td>
 </tr>
@@ -258,6 +258,10 @@ max_transfer_bytes = 10737418240  # 10 GB; 0 or absent means no limit
 
 Before each download, lazyftp checks the free space on the local disk. A file that does not fit
 fails with `Not enough space for <name>`, and the rest of a folder goes on.
+
+When a transfer finishes, the Log says which way it went, how much moved and how long it took, for example `Uploaded report.pdf: 45.2 MB in 3.2s`. A folder ends with one line for the whole tree, such as `Uploaded photos: 42 files, 1.2 GB in 3m 10s`, with `, 2 failed` and `, 1 skipped` added when there are any. Queueing more than one file or folder at once logs how many: `Queued 12 files and 1 folder`.
+
+The Processes panel's title counts the transfers it lists: `Processes · 31/38 done`, plus `· 2 failed` when some failed. Cancelled transfers are left out. A running transfer shows its speed and, after a few seconds, the time left, for example `4.2 MB/s  1m 20s`. The speed and the time update once a second. A transfer that has moved no data for 5 seconds shows `stalled` instead.
 
 Press `c` to cancel a transfer. A list of the transfers running or queued opens: `Enter` on one
 asks to confirm, a second `Enter` cancels it and `Esc` goes back. Cancelling a folder stops it at

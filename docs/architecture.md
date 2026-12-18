@@ -93,6 +93,13 @@ The panels — `Panel`, `ConnectionBar`, `ProcessesPanel`, `LogPanel` — look l
 message on their own. `App` passes messages down to them and stores what they return. They are a
 way of splitting one large `Update` into readable pieces, not independent components.
 
+`ProcessesPanel` keeps a `pace` for each running row and refreshes it from `paceTickMsg`, a
+one-second tick. `App` schedules the tick when the first row goes in progress and stops re-arming
+it when none is, so an idle app has no timer; `App.pacing` records whether one is scheduled. The
+rate is the bytes since the last tick, smoothed with a weight of 0.3 for the newest sample. The
+time left shows after 3 ticks, and 5 seconds without a byte reads as stalled. The title's counts
+come from the rows at draw time, so they cannot drift from the panel.
+
 ```mermaid
 flowchart TD
     K([keystroke]) --> U["App.Update"]
@@ -228,6 +235,12 @@ check, so nothing starts after that line. The subjobs run one after another on t
 goroutine, so the walk needs no lock. `run` also checks a download's listed size against
 `Manager.freeSpace` (`statfs`, or `GetDiskFreeSpaceEx` on Windows) before calling the client. A
 file that does not fit fails alone, and free space that cannot be read lets the download go on.
+
+The walk also keeps what the folder's summary line reports: files done, failed and skipped, the
+bytes moved and the start time. `run` and `settle` add to it through the job's walk pointer, which
+is nil for a file outside a folder, so the calls are nil-safe. The top folder's function, at depth
+1, defers `finish` once its listing is read. A cancelled folder logs no summary, and one stopped by
+a limit logs it after the `Stopped` line.
 
 ### Adding to the loop
 
