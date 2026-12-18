@@ -1222,6 +1222,15 @@ func (a App) handleTransfer(msg TransferMsg) (App, tea.Cmd) {
 }
 
 func (a App) enqueue(jobs []transfer.Job) App {
+	if len(jobs) > 1 {
+		var folders int
+		for _, j := range jobs {
+			if j.File.IsDir() {
+				folders++
+			}
+		}
+		a.log = a.log.Add(queuedLine(len(jobs)-folders, folders), LogInfo)
+	}
 	_, rows := a.manager.Enqueue(jobs)
 	for _, row := range rows {
 		a.processes = a.processes.AddTransfer(row)
