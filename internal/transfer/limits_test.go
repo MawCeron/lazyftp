@@ -75,8 +75,9 @@ func TestASelfReferentialTreeStopsAtTheDepthLimit(t *testing.T) {
 		t.Fatalf("downloaded %v, want f.txt at three levels", stub.downloaded)
 	}
 	after := got[slices.IndexFunc(got, isLog(stop))+1:]
-	if count(after, func(msg tea.Msg) bool { return !isWalkEnded(msg) }) != 0 {
-		t.Fatalf("the walk sent %d messages after it stopped", len(after)-1)
+	// Only the folder's summary may follow the stop line.
+	if n := count(after, func(msg tea.Msg) bool { return !isWalkEnded(msg) && !isLogWithPrefix("Downloaded loop:")(msg) }); n != 0 {
+		t.Fatalf("the walk sent %d messages after it stopped", n)
 	}
 }
 

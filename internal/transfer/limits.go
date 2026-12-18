@@ -2,6 +2,7 @@ package transfer
 
 import (
 	"fmt"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/MawCeron/lazyftp/internal/model"
@@ -38,12 +39,17 @@ type walk struct {
 	entries int
 	bytes   int64
 	stopped bool
+
+	// What the folder's summary line reports.
+	start                  time.Time
+	files, failed, skipped int
+	moved                  int64
 }
 
 // begin gives a top-level folder job its walk; a subjob already has one.
 func (m *Manager) begin(job Job) Job {
 	if job.walk == nil {
-		job.walk = &walk{Limits: m.Limits(), top: job.File.Name}
+		job.walk = &walk{Limits: m.Limits(), top: job.File.Name, start: time.Now()}
 		job.depth = 1
 	}
 	return job

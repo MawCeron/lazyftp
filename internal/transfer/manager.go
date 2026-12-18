@@ -371,6 +371,7 @@ func (m *Manager) runDir(job Job) {
 				Message: fmt.Sprintf("Error creating remote directory %s: %v", job.File.Name, mkErr),
 				Level:   shared.LogError,
 			})
+			job.walk.fail()
 			return
 		}
 		p.Send(shared.LogMsg{
@@ -394,7 +395,11 @@ func (m *Manager) runDir(job Job) {
 			Message: fmt.Sprintf("Error reading directory %s: %v", localDirPath, err),
 			Level:   shared.LogError,
 		})
+		job.walk.fail()
 		return
+	}
+	if job.depth == 1 {
+		defer job.walk.finish(p, job.context(), Upload)
 	}
 
 	for _, entry := range entries {
@@ -467,6 +472,7 @@ func (m *Manager) runDirDownload(job Job) {
 		return
 	}
 	if !m.acceptName(p, job.File.Name) {
+		job.walk.skip()
 		return
 	}
 	if job.context().Err() != nil {
@@ -493,6 +499,7 @@ func (m *Manager) runDirDownload(job Job) {
 			Message: fmt.Sprintf("Error creating local directory %s: %v", job.File.Name, err),
 			Level:   shared.LogError,
 		})
+		job.walk.fail()
 		return
 	}
 
@@ -515,7 +522,11 @@ func (m *Manager) runDirDownload(job Job) {
 			Message: fmt.Sprintf("Error listing remote directory %s: %v", remoteDirPath, err),
 			Level:   shared.LogError,
 		})
+		job.walk.fail()
 		return
+	}
+	if job.depth == 1 {
+		defer job.walk.finish(p, job.context(), Download)
 	}
 
 	for _, entry := range entries {
@@ -670,6 +681,7 @@ func (m *Manager) run(job Job) {
 
 	filename := job.File.Name
 	if job.Direction == Download && !m.acceptName(p, filename) {
+		job.walk.skip()
 		return
 	}
 	job, ok := m.settle(p, job)
@@ -762,6 +774,7 @@ func (m *Manager) run(job Job) {
 		var kept movedNot
 		if errors.As(err, &kept) {
 			keepPart = true
+			job.walk.fail()
 			err = kept.error
 			p.Send(shared.TransferErrorMsg{ID: id, Filename: filename, Err: err})
 			p.Send(shared.LogMsg{
@@ -780,6 +793,7 @@ func (m *Manager) run(job Job) {
 			return
 		}
 		m.discardPartial(p, job)
+		job.walk.fail()
 		p.Send(shared.TransferErrorMsg{
 			ID:       id,
 			Filename: filename,
@@ -790,6 +804,7 @@ func (m *Manager) run(job Job) {
 			Level:   shared.LogError,
 		})
 	} else {
+		job.walk.done(moved.Load())
 		p.Send(shared.LogMsg{
 			Message: doneLine(job.Direction, filename, moved.Load(), time.Since(start)),
 			Level:   shared.LogSuccess,

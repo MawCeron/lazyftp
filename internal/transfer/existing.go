@@ -179,5 +179,6 @@ func (m *Manager) settle(p *tea.Program, job Job) (Job, bool) {
 		p.Send(shared.TransferCancelledMsg{ID: job.row, Filename: job.File.Name})
 	}
 	p.Send(shared.LogMsg{Message: "Skipped (exists): " + job.destPath(), Level: shared.LogInfo})
+	job.walk.skip()
 	return job, false
 }
