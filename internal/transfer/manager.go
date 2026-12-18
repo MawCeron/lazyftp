@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/MawCeron/lazyftp/internal/client"
@@ -741,6 +742,7 @@ func (m *Manager) run(job Job) {
 	if job.Direction == Download {
 		err = m.fits(job)
 	}
+	start := time.Now()
 	switch {
 	case err != nil:
 	case job.Direction == Upload:
@@ -789,7 +791,7 @@ func (m *Manager) run(job Job) {
 		})
 	} else {
 		p.Send(shared.LogMsg{
-			Message: fmt.Sprintf("Complete transfer: %s", filename),
+			Message: doneLine(job.Direction, filename, moved.Load(), time.Since(start)),
 			Level:   shared.LogSuccess,
 		})
 		p.Send(shared.TransferDoneMsg{ID: id, Filename: filename})
