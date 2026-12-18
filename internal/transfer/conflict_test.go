@@ -130,10 +130,16 @@ func TestOtherJobsRunWhileOneWaits(t *testing.T) {
 	ids := enqueue(m, []Job{job, other})
 	t.Cleanup(func() { m.Cancel(ids[0]); waitForIdle(t, m) })
 
-	askedAbout(t, msgs)
+	// The question and the other file's end come in either order.
+	var asked, finished bool
 	waitFor(t, msgs, func(msg tea.Msg) bool {
-		d, ok := msg.(shared.TransferDoneMsg)
-		return ok && d.Filename == "free.pdf"
+		switch v := msg.(type) {
+		case ConflictMsg:
+			asked = true
+		case shared.TransferDoneMsg:
+			finished = finished || v.Filename == "free.pdf"
+		}
+		return asked && finished
 	})
 }
 
