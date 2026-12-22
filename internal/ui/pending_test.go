@@ -183,3 +183,11 @@ func TestRecordingTwiceDoesNotRepeatAnEntry(t *testing.T) {
 		t.Errorf("file holds %v, want each job once", pendingNames(got))
 	}
 }
+
+func TestAJobRebuiltFromAPendingEntryAsksOnConflict(t *testing.T) {
+	j, ok := jobFrom(config.PendingJob{Host: "nas.lan", User: "ana", Port: 22, Protocol: "SFTP", Direction: "download", LocalDir: "/tmp", RemoteDir: "/pub", Name: "report.pdf"})
+
+	if !ok || j.OnExisting != transfer.Ask {
+		t.Errorf("OnExisting = %v (ok %v), want Ask so an existing destination is asked about", j.OnExisting, ok)
+	}
+}
