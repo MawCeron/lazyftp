@@ -11,6 +11,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/MawCeron/lazyftp/internal/client"
 	"github.com/MawCeron/lazyftp/internal/config"
 	"github.com/MawCeron/lazyftp/internal/transfer"
 )
@@ -163,5 +164,40 @@ func TestTheFooterShowsTheKeysOfThePendingDialog(t *testing.T) {
 	}
 	if !reflect.DeepEqual(descs, []string{"re-queue", "discard", "later"}) {
 		t.Errorf("footer = %v", descs)
+	}
+}
+
+func TestADropWhileTheDialogIsOpenClosesIt(t *testing.T) {
+	a, _, _ := offered(t, entry("a.bin", "/tmp"))
+
+	a = a.closeConnection()
+
+	if a.pending != nil {
+		t.Error("the dialog stayed open over a disconnected app")
+	}
+}
+
+func TestEnterWithoutAManagerKeepsTheEntries(t *testing.T) {
+	a, path, _ := offered(t, entry("a.bin", "/tmp"))
+	a.manager = nil
+
+	pressAll(a, enterKey)
+
+	if got, _ := config.LoadPending(path); len(got) != 1 {
+		t.Errorf("the file holds %v, want the entry kept: nothing could be queued", pendingNames(got))
+	}
+}
+
+func TestReconnectingToAnotherServerDropsTheOldDialog(t *testing.T) {
+	a, path, _ := offered(t, entry("a.bin", "/tmp"))
+	a.connecting, a.connectSeq = true, 1
+
+	m, _ := a.Update(connectedMsg{seq: 1, client: &stubClient{}, host: "other.lan", port: 22, user: "ana", addr: "other.lan:22", protocol: client.SFTP})
+
+	if m.(App).pending != nil {
+		t.Error("the dialog of nas.lan survived a connection to other.lan")
+	}
+	if got, _ := config.LoadPending(path); len(got) != 1 {
+		t.Errorf("the file holds %v, want nas.lan's entry untouched", pendingNames(got))
 	}
 }

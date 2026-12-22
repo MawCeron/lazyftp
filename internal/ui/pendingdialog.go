@@ -52,6 +52,11 @@ func (a App) answerPending(msg tea.KeyPressMsg) (App, tea.Cmd) {
 		return a, nil
 	}
 	entries := a.pending.jobs
+	if a.manager == nil && !key.Matches(msg, keyPendingLater) {
+		// Nothing could be queued, so nothing may be forgotten.
+		a.pending = nil
+		return a, nil
+	}
 	switch {
 	case key.Matches(msg, keyPendingRequeue):
 		a.pending = nil

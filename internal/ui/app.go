@@ -1065,6 +1065,9 @@ func (a App) transfersRunning() int {
 // closeConnection ends the current session and leaves the app OFFLINE with an
 // empty remote panel, logging the outcome instead of discarding it.
 func (a App) closeConnection() App {
+	// Its entries belong to a connection that is gone: queueing them would
+	// need one, and the file keeps them for the next.
+	a.pending = nil
 	if a.client == nil {
 		return a
 	}
@@ -1129,6 +1132,7 @@ func (a App) handleConnected(msg connectedMsg) (App, tea.Cmd) {
 	}
 
 	a.connecting = false
+	a.pending = nil
 	a.client = msg.client
 	limit, _ := a.cfg.TransferLimit()
 	a.manager = transfer.NewManager(msg.client, a.program, limit)
