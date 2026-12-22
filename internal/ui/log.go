@@ -79,6 +79,14 @@ func (l LogPanel) Add(msg string, level LogLevel) LogPanel {
 	return l
 }
 
+// Repaint draws the entries again with the current colors. They are drawn once,
+// when they arrive, so those that came before the terminal reported its
+// background would otherwise keep the dark palette on a light terminal.
+func (l LogPanel) Repaint() LogPanel {
+	l.viewport.SetContent(l.renderEntries())
+	return l
+}
+
 // SetSize persists the viewport's dimensions -- unlike Panel's list, a
 // viewport doesn't own the space it's given until told to, and View()
 // itself only returns a string, with no way to hand size changes back for

@@ -78,6 +78,12 @@ func applyPalette(c theme.Colors) {
 	override(&colorBackground, c.Background)
 }
 
+// logColors are the tokens the Log draws with, to tell whether a new theme
+// needs its entries drawn again.
+func logColors() [4]color.Color {
+	return [4]color.Color{colorPrimary, colorMuted, colorSuccess, colorError}
+}
+
 // SetTheme resolves every token against the terminal's actual background.
 // Called once from App.Update on tea.BackgroundColorMsg, or on the fallback
 // timeout with isDark forced true. The user's theme, if there is one, is laid

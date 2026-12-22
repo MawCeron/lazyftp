@@ -3,6 +3,7 @@ package ui
 import (
 	"image/color"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
@@ -190,5 +191,19 @@ func TestTheReferenceThemeFileIsTheBuiltInPalette(t *testing.T) {
 				t.Errorf("%s token %d: the palette has %v, default.toml says %v", name, i, got[i], want[i])
 			}
 		}
+	}
+}
+
+func TestTheLogIsRepaintedWhenTheTerminalTurnsOutLight(t *testing.T) {
+	resetTheme(t)
+	a := NewApp(nil, false, nil, "dev", false)
+	a.log = a.log.SetSize(80, 10).Add("Connecting to a server", LogInfo)
+
+	got, _ := a.Update(lightBg)
+	a = got.(App)
+
+	want := renderLogEntry(a.log.entries[0], borderInteriorWidth(80))
+	if !strings.Contains(a.log.View(80, 10, false), want) {
+		t.Error("an entry written before the terminal answered keeps the dark palette's colors")
 	}
 }

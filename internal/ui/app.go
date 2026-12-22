@@ -355,7 +355,11 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return a, nil
 		}
 		a.themeResolved = true
+		before := logColors()
 		SetTheme(msg.IsDark())
+		if logColors() != before {
+			a.log = a.log.Repaint()
+		}
 		a.themeFixed = a.themeOnce
 		return a, nil
 
@@ -367,7 +371,11 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case themeFallbackMsg:
 		if !a.themeFixed && !a.themeResolved {
 			a.themeResolved = true
+			before := logColors()
 			SetTheme(true)
+			if logColors() != before {
+				a.log = a.log.Repaint()
+			}
 		}
 		return a, nil
 
