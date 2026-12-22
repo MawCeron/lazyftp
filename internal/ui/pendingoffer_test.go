@@ -100,3 +100,18 @@ func TestWithoutAPendingPathConnectingOpensNothing(t *testing.T) {
 		t.Error("a dialog opened with no file configured")
 	}
 }
+
+func TestTheDialogOpensOverTheHelpScreen(t *testing.T) {
+	a := connecting().WithPendingPath(pendingFile(t, entry("marker.bin", "/tmp")))
+	a.helpOpen = true
+
+	m, _ := a.Update(connectedMsg{seq: 1, client: &stubClient{}, host: "nas.lan", port: 22, user: "ana", addr: "nas.lan:22", protocol: client.SFTP})
+	got := roomy(m.(App))
+
+	if got.pending == nil || got.helpOpen {
+		t.Fatalf("pending = %v, helpOpen = %v; want the dialog open and the help closed", got.pending, got.helpOpen)
+	}
+	if !strings.Contains(got.View().Content, "marker.bin") {
+		t.Error("the dialog takes the keys but is not on screen")
+	}
+}

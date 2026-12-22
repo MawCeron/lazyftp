@@ -104,6 +104,8 @@ func (a App) offerPending() App {
 	}
 	if len(mine) > 0 {
 		a.pending = &pendingDialog{jobs: mine}
+		// The help screen would hide a dialog that takes the keys.
+		a.helpOpen = false
 	}
 	return a
 }
