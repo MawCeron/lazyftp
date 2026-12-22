@@ -4,7 +4,7 @@ lazyftp is a terminal client for FTP, FTPS and SFTP. It shows your local files a
 
 ## Your first transfer
 
-This takes about five minutes. You need lazyftp installed (see [Installation](../README.md#installation)) and an account on a server.
+This takes about five minutes. You need lazyftp installed (see [Getting started](getting-started.md)) and an account on a server.
 
 1. Run `lazyftp`. The connection dialog opens.
 2. Pick the protocol with `←` and `→`, then fill in Host, User and Pass. Leave Port empty to use the protocol's default. Press `Enter`. You can also name the server on the command line, as in `lazyftp ana@nas.lan:22`. lazyftp then opens the dialog already filled in, or connects at once if a saved password or an SSH key is enough.
@@ -21,6 +21,7 @@ If a file with the same name already exists at the destination, lazyftp asks bef
 
 | Page | Use it to |
 |------|-----------|
+| [Getting started](getting-started.md) | Install lazyftp, open it and check that it works |
 | [Connecting](connecting.md) | Connect with FTP, FTPS or SFTP, save favorites, and use the servers in `~/.ssh/config` |
 | [Working with files](files.md) | Move around the panels, sort, filter, create, rename, delete and change permissions |
 | [Transfers](transfers.md) | Upload and download, answer questions about existing files, cancel, and quit with transfers running |
