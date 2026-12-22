@@ -41,11 +41,7 @@ func startHeadlessProgram(t *testing.T) *tea.Program {
 		tea.WithoutSignalHandler(),
 		tea.WithoutSignals(),
 	)
-	go p.Run()
-	t.Cleanup(func() {
-		p.Quit()
-		p.Wait()
-	})
+	runProgram(t, p)
 	return p
 }
 
@@ -146,11 +142,7 @@ func TestAPanickingTransferMarksItsOwnRowAsFailed(t *testing.T) {
 		tea.WithoutSignalHandler(),
 		tea.WithoutSignals(),
 	)
-	go p.Run()
-	t.Cleanup(func() {
-		p.Quit()
-		p.Wait()
-	})
+	runProgram(t, p)
 	m := NewManager(&panickingClient{}, func() *tea.Program { return p }, 5)
 
 	m.guard(Job{File: model.FileInfo{Name: "report.pdf"}, Direction: Upload}, m.run)
@@ -1418,4 +1410,26 @@ func TestACancelledJobLeavesTheList(t *testing.T) {
 	if got := jobNames(m.Jobs()); !slices.Equal(got, []string{"kept"}) {
 		t.Fatalf("Jobs() = %v, want only kept", got)
 	}
+}
+
+// runProgram starts p and stops it when the test ends. Quit does nothing until
+// Run has started, so it is repeated until Run returns; a single Quit raced the
+// start and left Wait blocked forever.
+func runProgram(t *testing.T, p *tea.Program) {
+	t.Helper()
+	done := make(chan struct{})
+	go func() {
+		p.Run()
+		close(done)
+	}()
+	t.Cleanup(func() {
+		for {
+			p.Quit()
+			select {
+			case <-done:
+				return
+			case <-time.After(10 * time.Millisecond):
+			}
+		}
+	})
 }

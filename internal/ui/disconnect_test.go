@@ -41,8 +41,7 @@ func headlessProgram(t *testing.T) *tea.Program {
 	t.Helper()
 	p := tea.NewProgram(idleModel{}, tea.WithInput(strings.NewReader("")), tea.WithOutput(io.Discard),
 		tea.WithoutRenderer(), tea.WithoutSignalHandler(), tea.WithoutSignals())
-	go p.Run()
-	t.Cleanup(func() { p.Quit(); p.Wait() })
+	runProgram(t, p)
 	return p
 }
 
@@ -211,4 +210,26 @@ func TestAReportFromAnOldConnectionIsIgnored(t *testing.T) {
 	if !got.(App).connected {
 		t.Fatal("a dead connection the user already left took the live one down")
 	}
+}
+
+// runProgram starts p and stops it when the test ends. Quit does nothing until
+// Run has started, so it is repeated until Run returns; a single Quit raced the
+// start and left Wait blocked forever.
+func runProgram(t *testing.T, p *tea.Program) {
+	t.Helper()
+	done := make(chan struct{})
+	go func() {
+		p.Run()
+		close(done)
+	}()
+	t.Cleanup(func() {
+		for {
+			p.Quit()
+			select {
+			case <-done:
+				return
+			case <-time.After(10 * time.Millisecond):
+			}
+		}
+	})
 }
