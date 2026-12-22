@@ -99,6 +99,7 @@ type Manager struct {
 type liveJob struct {
 	cancel context.CancelFunc
 	info   ActiveJob
+	job    Job
 }
 
 // ActiveJob describes a job that is running or waiting for a slot.
@@ -218,6 +219,12 @@ func (m *Manager) register(job Job) (int64, context.Context) {
 		Name:      job.File.Name,
 		Dir:       job.File.IsDir(),
 		Direction: job.Direction,
+	}, Job{
+		File:       job.File,
+		LocalPath:  job.LocalPath,
+		RemotePath: job.RemotePath,
+		Direction:  job.Direction,
+		DestName:   job.DestName,
 	}}
 	return id, ctx
 }
@@ -266,6 +273,25 @@ func (m *Manager) Jobs() []ActiveJob {
 		jobs = append(jobs, live.info)
 	}
 	slices.SortFunc(jobs, func(a, b ActiveJob) int { return cmp.Compare(a.ID, b.ID) })
+	return jobs
+}
+
+// Pending returns the jobs that were enqueued and have not ended, queued or
+// running, in the order they were enqueued, as plain jobs ready to enqueue
+// again. A folder is one job.
+func (m *Manager) Pending() []Job {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	ids := make([]int64, 0, len(m.jobs))
+	for id := range m.jobs {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	jobs := make([]Job, len(ids))
+	for i, id := range ids {
+		jobs[i] = m.jobs[id].job
+	}
 	return jobs
 }
 
