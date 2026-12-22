@@ -7,6 +7,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-22
+
+Transfers can be cancelled, and by default five run at once. lazyftp asks before overwriting a file, writes each transfer to a temporary file first, shows speed and time left, and logs how long each one took. Folder transfers have limits on depth, entries and size. The Remote panel opens in your login directory, and over SFTP you can change permissions. Transfers left unfinished when you quit are offered back the next time you connect to the same server. The documentation now has its own guides under `docs/`.
+
 ### Added
 
 - Transfers can be cancelled. `c` opens a list of the transfers running or queued; `Enter` picks
@@ -587,7 +591,8 @@ First working release.
 - Keyboard navigation, vim-style keys and arrows.
 - A hints bar reflecting the focused panel, and a panel logging transfers and connections.
 
-[Unreleased]: https://github.com/MawCeron/lazyftp/compare/v0.4.4...HEAD
+[Unreleased]: https://github.com/MawCeron/lazyftp/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/MawCeron/lazyftp/compare/v0.4.4...v0.5.0
 [0.4.4]: https://github.com/MawCeron/lazyftp/compare/v0.4.3...v0.4.4
 [0.4.3]: https://github.com/MawCeron/lazyftp/compare/v0.4.2...v0.4.3
 [0.4.2]: https://github.com/MawCeron/lazyftp/compare/v0.4.1...v0.4.2
