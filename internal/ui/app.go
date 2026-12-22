@@ -113,6 +113,10 @@ type connectedMsg struct {
 	addr     string
 	user     string
 	protocol client.Protocol
+
+	// dir is where the Remote panel opens; note is what the Log says when the
+	// server could not tell and dir is the root.
+	dir, note string
 }
 
 // reply is buffered so answering never blocks the update loop.
@@ -1021,7 +1025,8 @@ func (a App) handleConnect(msg ConnectMsg) (App, tea.Cmd) {
 		if err := c.Connect(msg.Host, msg.User, msg.Pass, port); err != nil {
 			return connectFailedMsg{seq: seq, err: err}
 		}
-		return connectedMsg{seq: seq, client: c, host: msg.Host, port: port, identity: msg.Identity, addr: addr, user: msg.User, protocol: msg.Protocol}
+		dir, note := remoteStartDir(c)
+		return connectedMsg{seq: seq, client: c, host: msg.Host, port: port, identity: msg.Identity, addr: addr, user: msg.User, protocol: msg.Protocol, dir: dir, note: note}
 	}
 
 	// The spinner keeps the update loop turning, which advances the elapsed time
@@ -1113,13 +1118,16 @@ func (a App) handleConnected(msg connectedMsg) (App, tea.Cmd) {
 	a.connAddr = msg.addr
 	a.connProtocol = msg.protocol
 	a.focus = focusLocal
+	if msg.note != "" {
+		a.log = a.log.Add(msg.note, LogInfo)
+	}
 	a.log = a.log.Add("Connected to "+msg.addr, LogSuccess)
 	a = a.recordRecent(config.Connection{Host: msg.host, User: msg.user, Port: msg.port, Protocol: msg.protocol.String(), IdentityFile: msg.identity})
 	if c, ok := msg.client.(interface{ AuthMethod() string }); ok {
 		a.log = a.log.Add("Authenticated with "+c.AuthMethod(), LogInfo)
 	}
 
-	return a, loadRemoteDir(msg.client, "/")
+	return a, loadRemoteDir(msg.client, msg.dir)
 }
 
 func (a App) handleConnectFailed(msg connectFailedMsg) (App, tea.Cmd) {
