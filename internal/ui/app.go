@@ -1101,8 +1101,8 @@ func (a App) closeConnection() App {
 	return a
 }
 
-// A transfer cannot be cancelled yet, so one still running would be left
-// writing to a closed connection; disconnecting waits for it instead.
+// A transfer still running would be left writing to a closed connection, so
+// disconnecting is refused until it ends or is cancelled.
 func (a App) handleDisconnect() (App, tea.Cmd) {
 	if n := a.transfersRunning(); n > 0 {
 		a.log = a.log.Add(fmt.Sprintf("Not disconnecting: %d transfer(s) still running. Wait for them to finish", n), LogError)
