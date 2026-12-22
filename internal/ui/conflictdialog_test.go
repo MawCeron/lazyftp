@@ -281,3 +281,52 @@ func TestLosingTheConnectionClosesTheQuestion(t *testing.T) {
 		t.Fatal("the question outlived the connection")
 	}
 }
+
+// foldLower makes downloads compare names the way Windows and macOS do.
+func foldLower(t *testing.T) {
+	t.Helper()
+	old := transfer.Fold
+	transfer.Fold = strings.ToLower
+	t.Cleanup(func() { transfer.Fold = old })
+}
+
+func downloads(names ...string) []transfer.Job {
+	jobs := uploads(names...)
+	for i := range jobs {
+		jobs[i].Direction = transfer.Download
+	}
+	return jobs
+}
+
+func TestADownloadDifferingOnlyInCaseOpensTheDialog(t *testing.T) {
+	foldLower(t)
+
+	if _, ok := newConflictDialog(downloads("Report.pdf"), files("report.pdf")); !ok {
+		t.Error("no question for Report.pdf over report.pdf")
+	}
+}
+
+func TestAnUploadDifferingOnlyInCaseAsksNothing(t *testing.T) {
+	foldLower(t)
+
+	if _, ok := newConflictDialog(uploads("Report.pdf"), files("report.pdf")); ok {
+		t.Error("asked about an upload: the server tells the names apart")
+	}
+}
+
+func TestWithoutFoldingCaseStaysDistinct(t *testing.T) {
+	if _, ok := newConflictDialog(downloads("Report.pdf"), files("report.pdf")); ok {
+		t.Error("asked about names that differ in case on a case-sensitive system")
+	}
+}
+
+func TestRenameAvoidsANameTakenUnderFolding(t *testing.T) {
+	foldLower(t)
+	d, _ := newConflictDialog(downloads("Report.pdf"), files("report.pdf", "report.pdf.1"))
+
+	d, _ = answer(t, d, "r")
+
+	if got := d.jobs()[0].DestName; got != "Report.pdf.2" {
+		t.Errorf("renamed to %q, want Report.pdf.2", got)
+	}
+}

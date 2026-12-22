@@ -5,6 +5,8 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
+	"strings"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/MawCeron/lazyftp/internal/model"
@@ -20,6 +22,17 @@ const (
 	Overwrite
 	Skip
 )
+
+// Fold is the form in which a download compares names with what is already
+// in its destination. Windows and macOS usually ignore case, so Report.pdf and
+// report.pdf are one file there; asking when it need not is better than
+// overwriting without asking. Uploads never fold: the server decides.
+var Fold = func(name string) string {
+	if runtime.GOOS == "windows" || runtime.GOOS == "darwin" {
+		return strings.ToLower(name)
+	}
+	return name
+}
 
 // FreeName is name with the first numbered suffix (.1, .2, ...) that taken
 // does not report.
@@ -116,8 +129,12 @@ func (m *Manager) lookup(job Job) func(name string) (exists, dir bool) {
 		}
 	}
 	if names != nil {
+		fold := func(name string) string { return name }
+		if job.Direction == Download {
+			fold = Fold
+		}
 		return func(name string) (bool, bool) {
-			dir, ok := names[name]
+			dir, ok := names[fold(name)]
 			return ok, dir
 		}
 	}

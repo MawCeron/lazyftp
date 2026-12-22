@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
@@ -152,5 +153,66 @@ func TestACancelledRenamedTransferRemovesItsOwnPartialFile(t *testing.T) {
 	gone(t, filepath.Join(local, "big.iso.1"))
 	if got := contents(t, filepath.Join(local, "big.iso")); got != "old" {
 		t.Errorf("big.iso reads %q, want it untouched", got)
+	}
+}
+
+// foldLower makes the destination compare names the way Windows and macOS do.
+func foldLower(t *testing.T) {
+	t.Helper()
+	old := Fold
+	Fold = strings.ToLower
+	t.Cleanup(func() { Fold = old })
+}
+
+func TestAFolderDownloadAsksAboutAFileThatDiffersOnlyInCase(t *testing.T) {
+	foldLower(t)
+	local := t.TempDir()
+	os.Mkdir(filepath.Join(local, "photos"), 0o755)
+	os.WriteFile(filepath.Join(local, "photos", "report.pdf"), []byte("old"), 0o644)
+	down := &writingClient{dirClient: dirClient{tree: map[string][]model.FileInfo{"/pub/photos": {{Name: "Report.pdf"}}}}}
+	p, msgs := startRecordingProgram(t)
+	m := NewManager(down, func() *tea.Program { return p }, 5)
+	done := make(chan struct{})
+	go func() {
+		m.runDirDownload(Job{File: model.FileInfo{Name: "photos", Type: model.FileTypeDir}, LocalPath: local, RemotePath: "/pub", Direction: Download})
+		close(done)
+	}()
+
+	q := askedAbout(t, msgs)
+	q.Reply <- Reply{Answer: AnswerSkip}
+	<-done
+	if len(down.wrote) != 0 {
+		t.Errorf("wrote %v, want nothing after skipping", down.wrote)
+	}
+}
+
+func TestAFolderDownloadAsksWhenTheLocalNameHasTheCapital(t *testing.T) {
+	foldLower(t)
+	local := t.TempDir()
+	os.Mkdir(filepath.Join(local, "photos"), 0o755)
+	os.WriteFile(filepath.Join(local, "photos", "Report.pdf"), []byte("old"), 0o644)
+	down := &writingClient{dirClient: dirClient{tree: map[string][]model.FileInfo{"/pub/photos": {{Name: "report.pdf"}}}}}
+	p, msgs := startRecordingProgram(t)
+	m := NewManager(down, func() *tea.Program { return p }, 5)
+	done := make(chan struct{})
+	go func() {
+		m.runDirDownload(Job{File: model.FileInfo{Name: "photos", Type: model.FileTypeDir}, LocalPath: local, RemotePath: "/pub", Direction: Download})
+		close(done)
+	}()
+
+	askedAbout(t, msgs).Reply <- Reply{Answer: AnswerSkip}
+	<-done
+	if len(down.wrote) != 0 {
+		t.Errorf("wrote %v, want nothing after skipping", down.wrote)
+	}
+}
+
+func TestAnUploadIgnoresCaseWhateverTheLocalSystemDoes(t *testing.T) {
+	foldLower(t)
+	m := NewManager(&dirClient{}, func() *tea.Program { return nil }, 5)
+	look := m.lookup(Job{Direction: Upload, existing: map[string]bool{"report.pdf": false}})
+
+	if exists, _ := look("Report.pdf"); exists {
+		t.Error("an upload of Report.pdf found report.pdf: the server tells them apart")
 	}
 }

@@ -29,18 +29,22 @@ type conflictDialog struct {
 	all     bool            // apply the next overwrite or skip to every collision left
 	dropped map[int]bool
 	taken   map[string]bool // the names a rename may not pick
+	fold    func(string) string
 }
 
 // newConflictDialog returns false when no entry of jobs is in dest.
 func newConflictDialog(jobs []transfer.Job, dest []model.FileInfo) (conflictDialog, bool) {
-	d := conflictDialog{batch: jobs, dest: map[string]bool{}, dropped: map[int]bool{}, taken: map[string]bool{}}
+	d := conflictDialog{batch: jobs, dest: map[string]bool{}, dropped: map[int]bool{}, taken: map[string]bool{}, fold: func(n string) string { return n }}
+	if len(jobs) > 0 && jobs[0].Direction == transfer.Download {
+		d.fold = transfer.Fold
+	}
 	for _, f := range dest {
-		d.dest[f.Name] = f.IsDir()
-		d.taken[f.Name] = true
+		d.dest[d.fold(f.Name)] = f.IsDir()
+		d.taken[d.fold(f.Name)] = true
 	}
 	for i, j := range jobs {
-		d.taken[j.File.Name] = true
-		if _, ok := d.dest[j.File.Name]; ok {
+		d.taken[d.fold(j.File.Name)] = true
+		if _, ok := d.dest[d.fold(j.File.Name)]; ok {
 			d.collide = append(d.collide, i)
 		}
 	}
@@ -53,7 +57,7 @@ func (d conflictDialog) current() transfer.Job { return d.batch[d.collide[d.at]]
 // type differs from what is in its way, which nothing may overwrite.
 func (d conflictDialog) kind(i int) (merge, mismatch bool) {
 	dir := d.batch[i].File.IsDir()
-	mismatch = d.dest[d.batch[i].File.Name] != dir
+	mismatch = d.dest[d.fold(d.batch[i].File.Name)] != dir
 	return dir && !mismatch, mismatch
 }
 
@@ -96,8 +100,8 @@ func (d conflictDialog) settle(i int, msg tea.KeyPressMsg) bool {
 	case key.Matches(msg, keyConflictPerFile) && merge:
 		d.batch[i].OnExisting = transfer.Ask
 	case key.Matches(msg, keyConflictRename):
-		name := transfer.FreeName(d.batch[i].File.Name, func(n string) bool { return d.taken[n] })
-		d.taken[name] = true
+		name := transfer.FreeName(d.batch[i].File.Name, func(n string) bool { return d.taken[d.fold(n)] })
+		d.taken[d.fold(name)] = true
 		d.batch[i].DestName = name
 	default:
 		return false

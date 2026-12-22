@@ -538,7 +538,7 @@ func (m *Manager) runDirDownload(job Job) {
 	if local, err := os.ReadDir(localDirPath); err == nil {
 		existing = map[string]bool{}
 		for _, e := range local {
-			existing[e.Name()] = e.IsDir()
+			existing[Fold(e.Name())] = e.IsDir()
 		}
 	}
 
