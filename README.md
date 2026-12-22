@@ -20,7 +20,7 @@
 ![Issues](https://img.shields.io/github/issues/MawCeron/lazyftp?style=flat)
 ![Last commit](https://img.shields.io/github/last-commit/MawCeron/lazyftp?style=flat)
 
-<img src="assets/demo.gif" alt="lazyftp connecting over SFTP, then uploading a local file and downloading a remote one, both panels refreshing live" width="100%">
+<img src="assets/demo.gif" alt="lazyftp connecting over SFTP, then uploading three large files one at a time: the running one shows its speed and time left, the others wait as queued, and one queued transfer is cancelled from the list" width="100%">
 
 <sub>Recorded with <a href="https://github.com/charmbracelet/vhs">VHS</a>, see <a href="assets/demo.tape">assets/demo.tape</a>.</sub>
 

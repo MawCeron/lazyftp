@@ -2,7 +2,7 @@
 # HOME, so it never reads or writes the real ~/.ssh or lazyftp config, and works
 # on copies of the fixtures, so the transfers leave nothing behind in the repo:
 #
-#   $HOME/demo          the Local side, a copy of assets/demo
+#   $HOME/demo          the Local side, a copy of assets/demo plus three large sparse files
 #   $HOME/demo-remote   served by sftpd as the Remote side
 #
 # sftpd is started the way the recording needs it:
@@ -31,6 +31,8 @@ unset SSH_AUTH_SOCK
 mkdir -p "$HOME/.ssh" "$HOME/.config/lazyftp" "$HOME/demo" "$HOME/demo-remote"
 cp -r "$assets/demo/." "$HOME/demo"
 cp -r "$assets/demo-remote/." "$HOME/demo-remote"
+# Three large files for a transfer that lasts: sparse, so they cost no disk.
+for n in 1 2 3; do truncate -s 700M "$HOME/demo/video-$n.mkv"; done
 cp "$assets/demo-home/ssh_config" "$HOME/.ssh/config"
 cp "$assets/demo-home/config.toml" "$HOME/.config/lazyftp/config.toml"
 ssh-keygen -q -t ed25519 -N '' -C demo -f "$HOME/.ssh/id_ed25519"

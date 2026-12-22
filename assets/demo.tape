@@ -20,7 +20,7 @@
 # depending on a patched font being installed where this is rerun.
 
 Set Shell "bash"
-Set FontSize 20
+Set FontSize 17
 Set Width 1400
 Set Height 900
 Set Padding 24
@@ -49,40 +49,29 @@ Sleep 1800ms
 Ctrl+H
 Sleep 600ms
 
-# Mark a local file and upload it.
-Down 3
-Sleep 500ms
-Space
+# Mark the three large files and upload them. Only one runs at a time here
+# (max_transfers = 1 in demo-home/config.toml), so the other two wait as queued,
+# and the running one shows its speed and the time left.
+Down 8
 Sleep 400ms
+Space
+Down
+Space
+Down
+Space
+Sleep 500ms
 Type "U"
-Sleep 1800ms
+Sleep 6s
 
-# Switch to Remote, mark a file there, and download it back. The cursor stays
-# on its file when the panel reloads.
-Tab
-Sleep 500ms
-Space
-Sleep 400ms
-Type "D"
-Sleep 1800ms
-
-# Create and delete a directory on the remote side; each leaves a line in the Log.
-Ctrl+N
-Sleep 400ms
-Type "drafts"
-Sleep 400ms
-Enter
-Sleep 1600ms
-
-# Up to the new directory, then delete it: the Log counts what was deleted.
-Up
-Sleep 500ms
-Type "d"
-Sleep 900ms
-Enter
-Sleep 1800ms
-Tab
+# Cancel one: c lists what is running or queued, Enter picks, a second Enter cancels.
+Type "c"
+Sleep 1s
+Down
 Sleep 600ms
+Enter
+Sleep 800ms
+Enter
+Sleep 2500ms
 
 Hide
 Ctrl+C
