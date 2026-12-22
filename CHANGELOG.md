@@ -7,6 +7,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- The text on the colored pills in the top and bottom bars (`SFTP`, the version, `3 MARKED`, `OFFLINE`) was hard to read on some colors, such as the yellow of the marked count. It is now near black or near white, whichever contrasts more with the pill.
+- On a light terminal, the log lines written at startup kept the dark theme's colors and looked faded, because the terminal reports its background after they are drawn. The Log is now drawn again when the colors change.
+
 ## [0.5.1] - 2026-12-22
 
 A fix for SFTP on Windows: a dropped connection now reopens the session.
