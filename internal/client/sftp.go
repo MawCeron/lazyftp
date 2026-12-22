@@ -272,7 +272,8 @@ func connectionLost(err error) bool {
 		return true
 	}
 	msg := err.Error()
-	for _, s := range []string{"connection lost", "broken pipe", "connection reset", "use of closed network connection"} {
+	for _, s := range []string{"connection lost", "broken pipe", "connection reset", "use of closed network connection",
+		"connection was aborted", "forcibly closed"} {
 		if strings.Contains(msg, s) {
 			return true
 		}
