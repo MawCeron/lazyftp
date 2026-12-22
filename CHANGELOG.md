@@ -48,6 +48,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the file was and how long it took, for example `Uploaded report.pdf: 45.2 MB in 3.2s`. A folder
   transfer ends with one summary line that counts its files, its failures and its skipped files.
   ([#87](https://github.com/MawCeron/lazyftp/issues/87))
+- Updated `golang.org/x/crypto` to 0.61.0, `charm.land/bubbletea/v2` to 2.3.0 and
+  `github.com/mattn/go-runewidth` to 0.0.32.
+  ([#133](https://github.com/MawCeron/lazyftp/pull/133),
+  [#134](https://github.com/MawCeron/lazyftp/pull/134),
+  [#135](https://github.com/MawCeron/lazyftp/pull/135))
 
 ### Fixed
 
