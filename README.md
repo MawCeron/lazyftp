@@ -26,7 +26,7 @@
 
 </div>
 
-If you live in the terminal and keep switching to a GUI client just to move files around, **lazyftp** is for you. It is inspired by [lazygit](https://github.com/jesseduffield/lazygit): two panels, real-time progress and everything from the keyboard.
+If you live in the terminal and keep switching to a GUI client just to move files around, **lazyftp** is for you. It is inspired by [lazygit](https://github.com/jesseduffield/lazygit): two panels, real-time progress and everything from the keyboard. The documentation is at [mawceron.dev/lazyftp/docs](https://mawceron.dev/lazyftp/docs).
 
 <img src="https://capsule-render.vercel.app/api?type=rect&color=0:1E1E1E,100:5DCAA5&height=1" width="100%" />
 
@@ -235,6 +235,8 @@ See [ROADMAP.md](ROADMAP.md) for what each release contains and why, or the
 <img src="https://capsule-render.vercel.app/api?type=rect&color=0:1E1E1E,100:5DCAA5&height=1" width="100%" />
 
 ## Documentation
+
+The same guides are published at [mawceron.dev/lazyftp/docs](https://mawceron.dev/lazyftp/docs). The table links to the copies in this repository.
 
 | Resource | What it covers |
 |----------|----------------|
