@@ -3,7 +3,7 @@
 How lazyftp is put together, for anyone changing it.
 
 The first two sections are the map and are worth reading before any change. The last one says
-how to build and test it. The three in between — the client package, the rules, the traps — matter
+how to build and test it. The three in between (the client package, the rules, the traps) matter
 once you touch the network or the update loop, and can wait until you do.
 
 [style.md](style.md) is the companion to this one: it covers what the patch itself should look
@@ -13,7 +13,7 @@ like, where this covers where it goes.
 
 lazyftp moves files between the local machine and a server, from the keyboard. It is a single
 binary with no daemon. What it keeps on disk is small and all optional: `config.toml` (favorites
-and the theme name), `history.toml`, the themes directory, and the user's own `~/.ssh/known_hosts`.
+and the theme name), `history.toml`, `pending.toml`, the themes directory, and the user's own `~/.ssh/known_hosts`.
 Passwords are never among it; they live in the operating system keyring. Everything else lives in
 memory for as long as it runs.
 
@@ -28,8 +28,25 @@ else:
 | `config` | Everything persisted between runs: `config.toml`, the history, themes by name, the keyring | `theme` |
 | `theme` | The theme file format, its validation, and the themes shipped in the binary | nothing |
 | `sshconfig` | Reading the `Host` entries of `~/.ssh/config` as connections | `config` |
-| `model` | `FileInfo` — one entry in a listing, local or remote, with the same shape either way | nothing |
+| `model` | `FileInfo`, one entry in a listing, local or remote, with the same shape either way | nothing |
 | `shared` | Types that would otherwise cause an import cycle: messages, the progress wrappers, `LineBuffer` | nothing |
+
+```mermaid
+flowchart TD
+    ui --> client
+    ui --> transfer
+    ui --> config
+    ui --> theme
+    ui --> model
+    ui --> shared
+    transfer --> client
+    transfer --> model
+    transfer --> shared
+    client --> model
+    client --> shared
+    config --> theme
+    sshconfig --> config
+```
 
 `shared` is not a utility drawer. It exists because `transfer` sends messages that `ui` consumes,
 and `ui` starts transfers: putting the messages in either package makes the two import each other.
@@ -69,6 +86,22 @@ server matches by `Connection.SameServer` and opens `pendingDialog`. `Enter` and
 server's entries from the file, `Esc` leaves them, and entries of other servers are never touched.
 Re-queued jobs go through `App.enqueue` as new jobs with no resume state.
 
+```mermaid
+flowchart TD
+    Q(["q or Ctrl+C"]) --> A{"Manager.Active()<br/>is zero?"}
+    A -->|yes| N["quitNow"]
+    A -->|no| D["quit dialog"]
+    D -->|Enter| R["App.recordPending"]
+    D -->|Esc| B(["back to the app"])
+    D -->|"second Ctrl+C"| N
+    R --> S["Manager.Stop<br/>cancel jobs, wait up to 5 s"]
+    S --> X["disconnect the client"]
+    N -->|"not yet recorded"| R2["App.recordPending"]
+    N --> E(["quit, print Manager.Leftovers"])
+    R2 --> E
+    X --> E
+```
+
 Inside `client`, `client.go` declares the interface and the dial timeout, `protocol.go` holds the
 protocol type and the factory, and `ftp.go` and `sftp.go` are the two implementations. `sftp.go`
 also owns session recovery, with `sshauth.go` (how to authenticate) and `hostkey.go` (who to trust)
@@ -98,7 +131,7 @@ lazyftp is a Bubble Tea program, which means the whole application is one value.
 new `App` for each message that arrives, and `View` draws the screen from whatever `App` currently
 holds. Nothing draws itself and nothing mutates in place.
 
-The panels — `Panel`, `ConnectionBar`, `ProcessesPanel`, `LogPanel` — look like models and have
+The panels (`Panel`, `ConnectionBar`, `ProcessesPanel`, `LogPanel`) look like models and have
 `Update` and `View` methods, but they are not registered with Bubble Tea and never receive a
 message on their own. `App` passes messages down to them and stores what they return. They are a
 way of splitting one large `Update` into readable pieces, not independent components.
@@ -115,21 +148,21 @@ flowchart TD
     K([keystroke]) --> U["App.Update"]
     U -->|"the focused panel"| P["Panel.Update"]
     P -->|"NavigateMsg / TransferMsg<br/>returned as a Cmd"| Q(["message queue"])
-    U -->|"tea.Cmd — connect, list,<br/>load a directory"| Q
+    U -->|"tea.Cmd: connect, list,<br/>load a directory"| Q
     T["transfer goroutine<br/>outside Bubble Tea"] -->|"p.Send"| Q
     Q --> U
     U --> V["App.View"]
 ```
 
 `App.Update` reads a message in two passes. First a type switch handles the messages that concern
-the application as a whole — window resizes, global keys, connection results, directory listings —
+the application as a whole (window resizes, global keys, connection results, directory listings)
 and returns early. Whatever survives that switch falls through to the bottom, where it is handed
 to the panel that currently has focus. A key that means something globally is therefore handled
 before any panel can see it, which is why `Ctrl+L` works from anywhere.
 
 **Panels do not act, they state an intention.** When you press `Enter` on a directory,
 `Panel.Update` does not list anything: it returns a command that produces a `NavigateMsg` naming
-the panel and the path. `App` receives that message and decides what it means — a local
+the panel and the path. `App` receives that message and decides what it means: a local
 navigation reads the filesystem, a remote one calls the client, and neither happens if there is no
 connection. The panel does not know which side it is on beyond a `local` flag, and knows nothing
 about clients at all. `TransferMsg` is the same shape: marking files and pressing the transfer key
@@ -138,7 +171,7 @@ manager.
 
 Messages that cross a package boundary live in `internal/shared/messages.go`; the transfer manager
 runs in its own package and needs to reach the UI, so its messages live there. Everything else is
-declared where it is produced — `ConnectMsg` in `connectionbar.go`, `NavigateMsg` in `panel.go`.
+declared where it is produced: `ConnectMsg` in `connectionbar.go`, `NavigateMsg` in `panel.go`.
 The export status of the UI's own messages carries no meaning: `connectedMsg` is unexported and
 `NavigateMsg` is exported, yet neither is used outside `internal/ui`. That inconsistency is
 historical. New UI-only messages should be unexported.
@@ -157,7 +190,7 @@ Anything slow has to run somewhere else, and there are two mechanisms with diffe
 
 A command is the default and the safer one. Transfers are the exception: they report progress many
 times over a long period rather than returning a single result, so they run as goroutines and push
-messages in. That is also why `transfer.Manager` installs its own `recover` — Bubble Tea's does
+messages in. That is also why `transfer.Manager` installs its own `recover`, because Bubble Tea's does
 not reach code it did not start. Several commands can be started at once with `tea.Batch`.
 
 ### The things that bite
@@ -168,7 +201,7 @@ it waits for an `Update` that cannot finish.
 
 That is not hypothetical: goftp writes its control dialogue while a call is in progress, and those
 calls used to happen inside `Update`. Turning each log line into a message would have deadlocked
-the program. `shared.LineBuffer` exists for that — an `io.Writer` that parks complete lines under a
+the program. `shared.LineBuffer` exists for that: an `io.Writer` that parks complete lines under a
 mutex until someone collects them. `App.drainProtoLog` collects them at the top of every `Update`,
 where sending is safe.
 
@@ -188,13 +221,13 @@ p = tea.NewProgram(app)
 ```
 
 Callers must therefore expect `nil` until the program is running, which is what the `p == nil`
-guards in `transfer.Manager` are for — and what lets tests construct an `App` with no program at
+guards in `transfer.Manager` are for, and they are what lets tests construct an `App` with no program at
 all.
 
 ### Where state lives
 
 `App` holds the client, the transfer manager, the focus and the connection status. The current
-directory of each side lives in `Panel.path`, not in the client — the client is told which path to
+directory of each side lives in `Panel.path`, not in the client. The client is told which path to
 list on every call and keeps no notion of where the user is. Selection and marks live in the panel
 that owns them.
 
@@ -250,6 +283,22 @@ second rename fails the part is kept and the Log says where it is. On a cancel o
 failure, `discardPartial` removes the part and leaves the destination alone. `Rename` does not use
 `posix-rename`, because F2 uses the same method and must not overwrite.
 
+```mermaid
+flowchart TD
+    E["Manager.Enqueue"] --> W["queue"]
+    W -->|"a slot is free"| G["guard, then run"]
+    G --> T["settle: does the destination exist?"]
+    T -->|"policy Ask"| C["ConflictMsg to App,<br/>wait for Reply"]
+    C --> T2["answer: overwrite, skip or rename"]
+    T -->|"no conflict"| P
+    T2 -->|"skip"| Z(["job ends"])
+    T2 -->|"overwrite or rename"| P["upload or download<br/>to the .part file"]
+    P -->|"error or cancel"| F["discardPartial"]
+    P -->|"size matches"| L["place: rename the part<br/>to the destination"]
+    F --> Z
+    L --> Z
+```
+
 A folder job also carries a `walk`, shared by pointer like the policy, which counts the entries
 and listed bytes seen so far; each subjob carries its depth, the top folder being 1. `runDir` and
 `runDirDownload` check the depth when they enter a folder and count each entry before handling it.
@@ -271,16 +320,15 @@ a limit logs it after the `Stopped` line.
   to do something, return a command producing a message rather than reaching outward.
 - **A global key** goes in the type switch in `App.Update`, before the fall-through.
 - **A new message** goes in the file that produces it, unexported, unless it has to cross a package
-  boundary — then it belongs in `internal/shared`.
+  boundary, and then it belongs in `internal/shared`.
 
 ## Talking to servers
 
 Everything that reaches a server goes through one interface, `client.Client` in
-`internal/client/client.go`. It declares what lazyftp needs a server to do — connect and
-disconnect, list a directory, upload, download, make a directory, rename, change permissions,
-delete — and nothing else. Paths are plain strings, listings come back as `[]model.FileInfo`, and progress is reported
-through a
-`func(int64)` callback that fires as bytes move.
+`internal/client/client.go`. It declares what lazyftp needs a server to do: connect and
+disconnect, list a directory, upload, download, make a directory, rename, change permissions
+and delete, and nothing else. Paths are plain strings, listings come back as `[]model.FileInfo`, and progress is reported
+through a `func(int64)` callback that fires as bytes move.
 
 Two types implement it. `FTPClient` speaks FTP and FTPS, which are the same protocol with TLS
 negotiated on top, so one type covers both with a `tls` field deciding whether to negotiate. The
@@ -309,14 +357,14 @@ non-standard port, and guessing from the port is what made plain FTP unreachable
 destination typed on the command line, where nothing was chosen: `config.ParseTarget` takes the
 scheme, then `--protocol`, and only then the port (22 is SFTP, 990 is FTPS, else FTP).
 Adding a fourth protocol means a constant in `Protocol`, an entry in `protocolNames`, a case in
-`New`, and a default port — the connection bar picks it up on its own.
+`New`, and a default port. The connection bar picks it up on its own.
 
 That interface is also what makes the rest of the program testable. A struct returning canned
 values stands in for a server, so the transfer manager and the update loop can be exercised
 without a network; see `stubClient` in `internal/ui/app_test.go`.
 
 Errors are wrapped with `%w` and name the address they failed against. The package returns
-errors and never logs — what the user sees is the UI's decision.
+errors and never logs. What the user sees is the UI's decision.
 
 ### What goftp already does, so you don't
 
@@ -325,13 +373,13 @@ are worth knowing before touching the FTP path.
 
 **Dialling connects to nothing.** `goftp.DialConfig` builds a connection pool and returns; the
 first real command is what opens a connection. Taken at face value it means every `Connect`
-succeeds, and the true failure — wrong host, refused login, no TLS — surfaces later as a failed
+succeeds, and the true failure (wrong host, refused login, no TLS) surfaces later as a failed
 listing over an interface already claiming to be connected. `FTPClient.Connect` therefore issues
 one round trip of its own so the failure lands where it happened.
 
 **The pool heals itself.** Connections flagged as broken are dropped and replaced on the next
 call, so plain FTP survives an idle timeout with nothing on our side to handle. SFTP holds a
-single SSH connection and one session, and has no equivalent — which is why reconnection work is
+single SSH connection and one session, and has no equivalent, which is why reconnection work is
 scoped to SFTP alone, in `SFTPClient` itself (see "A dropped SFTP session" below).
 
 **Uploads resume, conditionally.** goftp restarts an interrupted upload with `REST STREAM`, but
@@ -341,7 +389,7 @@ resuming silently, with no error to notice.
 
 **Listing degrades on its own.** `MLSD` is tried first and `LIST` used when the server rejects
 it. Nothing to detect or configure. What goftp does *not* handle is a server's `LIST` output
-using DOS/IIS format instead of Unix — goftp's parser only understands the latter and returns an
+using DOS/IIS format instead of Unix. goftp's parser only understands the latter and returns an
 error for the former. `FTPClient.readDir` catches that specific parse error and falls back to
 `readDirDOS`, which reissues `LIST` over a raw connection outside the pool and parses it itself;
 Unix-style listings never take this path, so the fallback costs nothing when it isn't needed.
@@ -352,7 +400,7 @@ it, so changing permissions is an SFTP-only feature rather than one with an FTP 
 
 **One fallback that is narrower than it looks.** goftp tries EPSV and drops to PASV when the
 server *rejects the command or answers something unparseable*. It does not drop to PASV when
-EPSV is accepted and the data connection then fails to open — that case hangs, and it is the
+EPSV is accepted and the data connection then fails to open. That case hangs, and it is the
 reason the library exposes `DisableEPSV` at all. A hung transfer is not evidence that the
 fallback is broken; it may be a fallback that was never going to run.
 
@@ -372,11 +420,11 @@ lazyftp needs. It is an ordinary module with its own path, not a `replace` direc
 
 `ssh.Dial` passes `ClientConfig.Timeout` to the TCP dial and nowhere else. The handshake that
 follows has no deadline, so a host that accepts the connection and never announces itself as SSH
-waits forever — an FTP server sharing port 22 does exactly that. Worse, a host that completes the
+waits forever, and an FTP server sharing port 22 does exactly that. Worse, a host that completes the
 SSH handshake but never answers the `sftp` subsystem request would hang the same way one layer up.
 `SFTPClient.Connect` consequently dials by hand, sets a deadline, and only clears it once
-`sftp.NewClient` has actually finished negotiating the subsystem — covering both handshakes, not
-just the first — left in place any longer it would expire in the middle of a transfer.
+`sftp.NewClient` has actually finished negotiating the subsystem. That covers both handshakes, not
+just the first, and left in place any longer it would expire in the middle of a transfer.
 
 Addresses are assembled with `net.JoinHostPort`. `fmt.Sprintf("%s:%d", …)` produces something
 unusable for IPv6 hosts, and `go vet` will tell you so.
@@ -389,10 +437,22 @@ operation failing with a connection-lost error (`sftp.ErrSSHFxConnectionLost`, E
 reset socket). Either one calls `reconnect`, which dials again from the host, user and credentials
 kept in the client, so nothing is asked twice, and swaps the session in.
 
-Operations run through `do`. One that is safe to repeat — a listing, a transfer that starts over,
-`MkdirAll` — runs again on the new session. One that is not — a rename or a delete, which the
-server may have finished before the drop — reports the loss instead and leaves the session ready
+Operations run through `do`. One that is safe to repeat (a listing, a transfer that starts over,
+`MkdirAll`) runs again on the new session. One that is not (a rename or a delete, which the
+server may have finished before the drop) reports the loss instead and leaves the session ready
 for the next try. Remote paths are absolute, so the panel's current directory survives untouched.
+
+```mermaid
+flowchart TD
+    O["SFTPClient.do"] --> F["run the operation"]
+    F -->|"no connection-lost error"| OK(["return the result"])
+    F -->|"connection lost"| R["reconnect: dial again, swap the session in"]
+    R -->|"failed"| OFF(["report it: the app goes offline"])
+    R -->|"reopened"| Q{"safe to repeat?"}
+    Q -->|"yes"| F2["run it again on the new session"]
+    Q -->|"no"| LOST(["report the loss,<br/>session ready for the next try"])
+    F2 --> OK
+```
 
 `Client.Chmod` is on the interface, and `FileInfo.Mode` carries the permission bits an SFTP listing
 reports. FTP has no standard command for it, so `FTPClient.Chmod` returns an error, and the Remote
@@ -413,8 +473,8 @@ it: Enter is the whole recovery. FTP is not touched.
 
 **Authentication** (`internal/client/sshauth.go`) offers a key the user named in the Key field
 first, and reports it when it cannot be used, since that was a choice and not a default that
-happens to be missing. Then the ssh-agent and the default keys
-(`id_ed25519`, `id_ecdsa`, `id_rsa` under `~/.ssh`) first, then the password if one was typed.
+happens to be missing. Then come the ssh-agent and the default keys
+(`id_ed25519`, `id_ecdsa`, `id_rsa` under `~/.ssh`), and last the password if one was typed.
 `ssh` tries one `publickey` method per connection, so the agent's signers and the key files are
 handed over together. It reports which methods failed but never which one succeeded, so
 `sshAuth` records what it offered and the UI logs it as "Authenticated with …". The password field
@@ -513,13 +573,13 @@ Each of these was learned by breaking it. Some restate, as a rule you can scan, 
 sections explain at length. The code holds to all of them today.
 
 **Nothing slow runs inside `Update`.** A network call in the update loop freezes the whole
-interface for as long as the server takes, drawing nothing and accepting no keys — and a dial
+interface for as long as the server takes, drawing nothing and accepting no keys, and a dial
 against an unreachable host takes ten seconds. Return a `tea.Cmd` instead. The same applies to
 `View`, which should only read state and never compute anything expensive.
 
 **Never call `p.Send` from inside `Update`.** The channel is unbuffered, so it waits for a loop
 that is waiting for you. If you need to hand data to the loop from code that runs inside it, park
-it — `shared.LineBuffer` is the existing example.
+it. `shared.LineBuffer` is the existing example.
 
 **Recover in any goroutine you start yourself.** Bubble Tea recovers panics in the update loop
 and in the goroutines it starts for commands, and restores the terminal on the way out. It knows
@@ -537,7 +597,7 @@ home directory.
 **Every derived width and height can go negative.** The layout divides the terminal and subtracts
 for borders and titles, so a narrow enough window produces negative numbers that reach
 `strings.Repeat`, which panics, and slice expressions, which panic differently. Clamp at the point
-of derivation — the current code does, and `TestRenderingSurvivesAnyTerminalSize` is what keeps it
+of derivation. The current code does, and `TestRenderingSurvivesAnyTerminalSize` is what keeps it
 that way.
 
 **The `client` package returns errors and never prints.** What the user is told, and whether it
@@ -603,19 +663,19 @@ interface with canned returns, which makes the update loop and the transfer mana
 no network. Whatever you add to the interface, add it there too.
 
 **Driving the model with messages.** An `App` is a value, so a test constructs one, sends messages
-through `Update`, and asserts on what comes back — no terminal and no program required. The
+through `Update`, and asserts on what comes back, with no terminal and no program required. The
 connection tests work this way: they send an `Esc` key, then a `connectedMsg` carrying a stale
 sequence number, and assert that the application did not connect.
 
 Some tests are worth knowing about before changing what they guard:
 
 - `TestRenderingSurvivesAnyTerminalSize` renders the whole application at every size from 0×0 to
-  24×24. It asserts nothing about appearance — reaching the end without a panic is the assertion.
+  24×24. It asserts nothing about appearance, and reaching the end without a panic is the assertion.
   Layout changes should be run against it first.
 - `TestTabbingReachesEveryFieldAndWrapsAround` walks the connection bar's focus cycle. The
   protocol field has no text input behind it, and focusing the empty slot standing in for one
   panics.
-- `protocol_test.go` and `progress_test.go` cover pure logic — default ports, cycling, and the
+- `protocol_test.go` and `progress_test.go` cover pure logic: default ports, cycling, and the
   progress wrapper's seeking.
 
 **A fake server, where the protocol itself is the subject.** `fakeFTP` in
