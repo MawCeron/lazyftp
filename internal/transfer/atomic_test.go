@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"testing"
 
@@ -105,6 +106,9 @@ func TestADotFileDownloadLandsUnderItsName(t *testing.T) {
 }
 
 func TestAReplacedFileKeepsItsPermissions(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows files have no 0600 mode to keep")
+	}
 	m, job := overwriting(t, &writingClient{})
 	file := filepath.Join(job.LocalPath, "report.pdf")
 	os.Chmod(file, 0o600)
