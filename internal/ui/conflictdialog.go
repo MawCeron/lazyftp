@@ -43,9 +43,13 @@ func newConflictDialog(jobs []transfer.Job, dest []model.FileInfo) (conflictDial
 		d.taken[d.fold(f.Name)] = true
 	}
 	for i, j := range jobs {
-		d.taken[d.fold(j.File.Name)] = true
-		if _, ok := d.dest[d.fold(j.File.Name)]; ok {
+		key := d.fold(j.File.Name)
+		d.taken[key] = true
+		if _, ok := d.dest[key]; ok {
 			d.collide = append(d.collide, i)
+		} else {
+			// A later entry that folds to the same name meets this one.
+			d.dest[key] = j.File.IsDir()
 		}
 	}
 	return d, len(d.collide) > 0

@@ -216,3 +216,26 @@ func TestAnUploadIgnoresCaseWhateverTheLocalSystemDoes(t *testing.T) {
 		t.Error("an upload of Report.pdf found report.pdf: the server tells them apart")
 	}
 }
+
+func TestTwoRemoteFilesDifferingOnlyInCaseAskAboutTheSecond(t *testing.T) {
+	foldLower(t)
+	local := t.TempDir()
+	down := &writingClient{dirClient: dirClient{tree: map[string][]model.FileInfo{"/pub/photos": {{Name: "a.txt"}, {Name: "A.txt"}}}}}
+	p, msgs := startRecordingProgram(t)
+	m := NewManager(down, func() *tea.Program { return p }, 5)
+	done := make(chan struct{})
+	go func() {
+		m.runDirDownload(Job{File: model.FileInfo{Name: "photos", Type: model.FileTypeDir}, LocalPath: local, RemotePath: "/pub", Direction: Download})
+		close(done)
+	}()
+
+	q := askedAbout(t, msgs)
+	if filepath.Base(q.Path) != "A.txt" {
+		t.Errorf("asked about %q, want A.txt", q.Path)
+	}
+	q.Reply <- Reply{Answer: AnswerRename}
+	<-done
+	if got := contents(t, filepath.Join(local, "photos", "A.txt.1")); got != "new" {
+		t.Errorf("A.txt.1 reads %q, want the renamed download", got)
+	}
+}

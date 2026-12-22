@@ -330,3 +330,13 @@ func TestRenameAvoidsANameTakenUnderFolding(t *testing.T) {
 		t.Errorf("renamed to %q, want Report.pdf.2", got)
 	}
 }
+
+func TestTwoBatchNamesThatFoldEqualCollide(t *testing.T) {
+	foldLower(t)
+
+	d, ok := newConflictDialog(downloads("a.txt", "A.txt"), nil)
+
+	if !ok || len(d.collide) != 1 || d.collide[0] != 1 {
+		t.Errorf("collide = %v (open %v), want only the second entry", d.collide, ok)
+	}
+}

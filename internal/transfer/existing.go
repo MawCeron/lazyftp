@@ -149,6 +149,16 @@ func (m *Manager) lookup(job Job) func(name string) (exists, dir bool) {
 // and on its row. A folder that finds a folder merges into it. A job cancelled
 // while asking goes ahead, for its own context check to stop it.
 func (m *Manager) settle(p *tea.Program, job Job) (Job, bool) {
+	job, ok := m.settleName(p, job)
+	if ok && job.Direction == Download && job.existing != nil {
+		// The level was listed once: its later files must see this one, which a
+		// name differing only in case would otherwise replace unasked.
+		job.existing[Fold(job.destName())] = job.File.IsDir()
+	}
+	return job, ok
+}
+
+func (m *Manager) settleName(p *tea.Program, job Job) (Job, bool) {
 	look := m.lookup(job)
 	exists, dir := look(job.destName())
 	if !exists || (dir && job.File.IsDir()) {
@@ -185,10 +195,6 @@ func (m *Manager) settle(p *tea.Program, job Job) (Job, bool) {
 	case answer == AnswerRename:
 		original := job.destName()
 		job.DestName = FreeName(original, func(n string) bool { taken, _ := look(n); return taken })
-		if job.existing != nil {
-			// The level was listed once: its later files must see the new name.
-			job.existing[job.DestName] = job.File.IsDir()
-		}
 		p.Send(shared.LogMsg{Message: fmt.Sprintf("Renamed to %s: %s", job.DestName, original), Level: shared.LogInfo})
 		return job, true
 	}
