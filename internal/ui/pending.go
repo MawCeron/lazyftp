@@ -75,3 +75,26 @@ func (a App) recordPending() App {
 	}
 	return a
 }
+
+// offerPending opens the dialog when a past session left transfers
+// unfinished on the server just connected to.
+func (a App) offerPending() App {
+	if a.pendingPath == "" {
+		return a
+	}
+	all, err := config.LoadPending(a.pendingPath)
+	if err != nil {
+		a.log = a.log.Add("Ignoring pending transfers file: "+err.Error(), LogInfo)
+		return a
+	}
+	var mine []config.PendingJob
+	for _, p := range all {
+		if p.Server().SameServer(a.connServer) {
+			mine = append(mine, p)
+		}
+	}
+	if len(mine) > 0 {
+		a.pending = &pendingDialog{jobs: mine}
+	}
+	return a
+}

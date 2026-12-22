@@ -1150,6 +1150,7 @@ func (a App) handleConnected(msg connectedMsg) (App, tea.Cmd) {
 	if c, ok := msg.client.(interface{ AuthMethod() string }); ok {
 		a.log = a.log.Add("Authenticated with "+c.AuthMethod(), LogInfo)
 	}
+	a = a.offerPending()
 
 	return a, loadRemoteDir(msg.client, msg.dir)
 }
