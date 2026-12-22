@@ -446,7 +446,7 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// receive (a bare "q" is a perfectly normal path, directory, or file
 		// name character, and just as valid in a filter query).
 		panel := a.focusedPanel()
-		jumping := panel != nil && (panel.jumping || panel.creatingDir || panel.renaming || panel.deleting)
+		jumping := panel != nil && (panel.jumping || panel.creatingDir || panel.renaming || panel.chmodding || panel.deleting)
 		// While a filter query is being typed, keys must reach it, or a "q" or a
 		// "U" in the query would fire that action instead.
 		filtering := panel != nil && panel.Filtering()
@@ -900,9 +900,9 @@ func (a App) hintsView() string {
 	gap := lipgloss.NewStyle().Background(colorBarBg).Render("  ")
 	leadWidth := lipgloss.Width(identity) + lipgloss.Width(gap)
 
-	var jumping, creatingDir, renaming, deleting bool
+	var jumping, creatingDir, renaming, chmodding, deleting bool
 	if p := a.focusedPanel(); p != nil {
-		jumping, creatingDir, renaming, deleting = p.jumping, p.creatingDir, p.renaming, p.deleting
+		jumping, creatingDir, renaming, chmodding, deleting = p.jumping, p.creatingDir, p.renaming, p.chmodding, p.deleting
 	}
 
 	km := footerKeyMap{
@@ -920,6 +920,7 @@ func (a App) hintsView() string {
 		jumping:      jumping,
 		creatingDir:  creatingDir,
 		renaming:     renaming,
+		chmodding:    chmodding,
 		deleting:     deleting,
 	}
 	hints := renderHints(km.ShortHelp(), a.width-leadWidth)

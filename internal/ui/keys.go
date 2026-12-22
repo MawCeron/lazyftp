@@ -146,6 +146,7 @@ type footerKeyMap struct {
 	jumping      bool
 	creatingDir  bool
 	renaming     bool
+	chmodding    bool
 	deleting     bool
 }
 
@@ -176,6 +177,8 @@ func (k footerKeyMap) ShortHelp() []key.Binding {
 		return []key.Binding{keyMkdirConfirm, keyMkdirCancel}
 	case k.renaming:
 		return []key.Binding{keyRenameConfirm, keyRenameCancel}
+	case k.chmodding:
+		return []key.Binding{keyChmodConfirm, keyChmodCancel}
 	case k.deleting:
 		return []key.Binding{keyDeleteConfirm, keyDeleteCancel}
 	case k.focus == focusConnectionBar && k.barMode == modeList:
