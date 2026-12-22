@@ -589,6 +589,12 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case deleteMsg:
 		return a.handleDelete(msg)
 
+	case chmodMsg:
+		return a.handleChmod(msg)
+
+	case chmodDoneMsg:
+		return a.handleChmodDone(msg)
+
 	case deleteDoneMsg:
 		return a.handleDeleteDone(msg)
 

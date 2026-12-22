@@ -3,9 +3,12 @@ package ui
 import (
 	"fmt"
 	"io/fs"
+	"path"
 	"strconv"
 
 	tea "charm.land/bubbletea/v2"
+
+	"github.com/MawCeron/lazyftp/internal/client"
 )
 
 // chmodMsg asks the App to set Mode on each target, which are full paths.
@@ -30,4 +33,45 @@ func parseMode(s string) (fs.FileMode, error) {
 // logCmd sends one line to the Log.
 func logCmd(message string, level LogLevel) tea.Cmd {
 	return func() tea.Msg { return LogMsg{Message: message, Level: level} }
+}
+
+// chmodDoneMsg carries what each target's chmod returned, in order.
+type chmodDoneMsg struct {
+	Panel      string
+	ReloadPath string
+	Mode       fs.FileMode
+	Targets    []string
+	Errs       []error
+}
+
+func (a App) handleChmod(msg chmodMsg) (App, tea.Cmd) {
+	if !a.connected {
+		a.log = a.log.Add("No active connection: cannot change permissions", LogError)
+		return a, nil
+	}
+	return a, chmodRemote(a.client, msg, a.remote.path)
+}
+
+// chmodRemote tries every target: one refusal must not hide that the rest
+// were changed.
+func chmodRemote(c client.Client, msg chmodMsg, reloadPath string) tea.Cmd {
+	return func() tea.Msg {
+		errs := make([]error, len(msg.Targets))
+		for i, target := range msg.Targets {
+			errs[i] = c.Chmod(target, msg.Mode)
+		}
+		return chmodDoneMsg{Panel: msg.Panel, ReloadPath: reloadPath, Mode: msg.Mode, Targets: msg.Targets, Errs: errs}
+	}
+}
+
+func (a App) handleChmodDone(msg chmodDoneMsg) (App, tea.Cmd) {
+	for i, target := range msg.Targets {
+		name := path.Base(target)
+		if msg.Errs[i] != nil {
+			a.log = a.log.Add(fmt.Sprintf("Error changing permissions of %s: %v", name, msg.Errs[i]), LogError)
+			continue
+		}
+		a.log = a.log.Add(fmt.Sprintf("Changed permissions of %s to %03o", name, msg.Mode), LogSuccess)
+	}
+	return a.handleNavigate(NavigateMsg{Panel: msg.Panel, Path: msg.ReloadPath})
 }
