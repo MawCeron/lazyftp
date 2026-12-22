@@ -4,6 +4,7 @@ import (
 	"github.com/MawCeron/lazyftp/internal/config"
 	"github.com/MawCeron/lazyftp/internal/model"
 	"github.com/MawCeron/lazyftp/internal/transfer"
+	"slices"
 )
 
 // pendingFrom turns unfinished jobs into the entries written to disk.
@@ -69,7 +70,13 @@ func (a App) recordPending() App {
 		a.log = a.log.Add("Ignoring pending transfers file: "+err.Error(), LogInfo)
 		existing = nil
 	}
-	entries := append(existing, pendingFrom(a.connServer, jobs)...)
+	entries := existing
+	for _, p := range pendingFrom(a.connServer, jobs) {
+		// Esc on the dialog keeps entries, so the same job comes back next time.
+		if !slices.Contains(entries, p) {
+			entries = append(entries, p)
+		}
+	}
 	if err := config.SavePending(a.pendingPath, entries); err != nil {
 		a.log = a.log.Add("Could not save pending transfers: "+err.Error(), LogError)
 		return a

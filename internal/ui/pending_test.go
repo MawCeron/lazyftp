@@ -170,3 +170,16 @@ func TestQuittingAfterTheStopDoesNotRecordAgain(t *testing.T) {
 		t.Errorf("file holds %v, want each job once", pendingNames(got))
 	}
 }
+
+func TestRecordingTwiceDoesNotRepeatAnEntry(t *testing.T) {
+	a, path := quitting(t)
+
+	a = a.recordPending()
+	a.pendingRecorded = false // a later session records the same unfinished jobs
+	a.recordPending()
+
+	got, _ := config.LoadPending(path)
+	if !reflect.DeepEqual(pendingNames(got), []string{"big.bin", "second.bin"}) {
+		t.Errorf("file holds %v, want each job once", pendingNames(got))
+	}
+}
