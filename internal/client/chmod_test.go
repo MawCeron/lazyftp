@@ -49,7 +49,12 @@ func (l permList) ListAt(ls []os.FileInfo, offset int64) (int, error) {
 
 func (fs *permFS) Filelist(r *sftp.Request) (sftp.ListerAt, error) {
 	if r.Method == "List" && r.Filepath == "/" {
-		return permList{permEntry{"script.sh", 0o640}, permEntry{"www", os.ModeDir | 0o755}}, nil
+		return permList{
+			permEntry{"script.sh", 0o640},
+			permEntry{"www", os.ModeDir | 0o755},
+			permEntry{"shared", os.ModeDir | os.ModeSetgid | 0o775},
+			permEntry{"link", os.ModeSymlink | 0o777},
+		}, nil
 	}
 	return fs.FileLister.Filelist(r)
 }
@@ -94,7 +99,13 @@ func TestSFTPListReportsEachFilesPermissions(t *testing.T) {
 		modes[f.Name] = f.Mode
 	}
 	if modes["script.sh"] != 0o640 || modes["www"] != 0o755 {
-		t.Errorf("modes = %v, want script.sh 0640 and www 0755, permission bits only", modes)
+		t.Errorf("modes = %v, want script.sh 0640 and www 0755", modes)
+	}
+	if modes["shared"] != 0o775|os.ModeSetgid {
+		t.Errorf("shared = %v, want 0775 with setgid kept", modes["shared"])
+	}
+	if modes["link"] != 0 {
+		t.Errorf("link = %v, want no mode: a link has none of its own", modes["link"])
 	}
 }
 

@@ -16,7 +16,13 @@ type chmodMsg struct {
 	Panel   string
 	Targets []string
 	Mode    fs.FileMode
+
+	// Keep holds, per target, the setuid, setgid and sticky bits the item
+	// already has: the input only takes 0777, so they ride along.
+	Keep []fs.FileMode
 }
+
+const specialBits = fs.ModeSetuid | fs.ModeSetgid | fs.ModeSticky
 
 // parseMode reads 3 or 4 octal digits, up to 0777.
 func parseMode(s string) (fs.FileMode, error) {
@@ -58,7 +64,11 @@ func chmodRemote(c client.Client, msg chmodMsg, reloadPath string) tea.Cmd {
 	return func() tea.Msg {
 		errs := make([]error, len(msg.Targets))
 		for i, target := range msg.Targets {
-			errs[i] = c.Chmod(target, msg.Mode)
+			mode := msg.Mode
+			if i < len(msg.Keep) {
+				mode |= msg.Keep[i]
+			}
+			errs[i] = c.Chmod(target, mode)
 		}
 		return chmodDoneMsg{Panel: msg.Panel, ReloadPath: reloadPath, Mode: msg.Mode, Targets: msg.Targets, Errs: errs}
 	}

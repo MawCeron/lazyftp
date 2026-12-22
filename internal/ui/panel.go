@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -219,7 +220,8 @@ type Panel struct {
 	chmodding    bool
 	chmodInput   textinput.Model
 	chmodTargets []string // full paths taken when m was pressed
-	canChmod     bool     // set by the App: only an SFTP connection can
+	chmodKeep    []fs.FileMode
+	canChmod     bool // set by the App: only an SFTP connection can
 
 	deleting      bool
 	deletingFiles []model.FileInfo // snapshot of selectedFiles() taken when delete was triggered
@@ -523,8 +525,9 @@ func (p Panel) Update(msg tea.Msg) (Panel, tea.Cmd) {
 					return p, logCmd(fmt.Sprintf("Invalid mode %q: use 3 or 4 octal digits, up to 0777", input), LogError)
 				}
 				panel, targets := p.title, p.chmodTargets
+				keep := p.chmodKeep
 				return p, func() tea.Msg {
-					return chmodMsg{Panel: panel, Targets: targets, Mode: mode}
+					return chmodMsg{Panel: panel, Targets: targets, Mode: mode, Keep: keep}
 				}
 			case key.Matches(msg, keyChmodCancel):
 				p.chmodding = false
@@ -596,12 +599,17 @@ func (p Panel) Update(msg tea.Msg) (Panel, tea.Cmd) {
 				if !ok {
 					return p, nil
 				}
-				p.chmodTargets = p.chmodTargets[:0:0]
+				p.chmodTargets, p.chmodKeep = nil, nil
 				for _, f := range p.selectedFiles() {
 					p.chmodTargets = append(p.chmodTargets, p.childPath(f.Name))
+					p.chmodKeep = append(p.chmodKeep, f.Mode&specialBits)
 				}
 				p.chmodding = true
-				p.chmodInput.SetValue(fmt.Sprintf("%03o", item.file.Mode))
+				prefill := ""
+				if item.file.Mode != 0 {
+					prefill = fmt.Sprintf("%03o", item.file.Mode.Perm())
+				}
+				p.chmodInput.SetValue(prefill)
 				p.chmodInput.CursorEnd()
 				p.chmodInput.Focus()
 				return p, nil

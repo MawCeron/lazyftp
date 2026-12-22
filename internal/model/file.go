@@ -20,7 +20,8 @@ type FileInfo struct {
 	Type     FileType
 	IsHidden bool
 
-	// Mode holds the permission bits only. Only SFTP listings fill it.
+	// Mode holds the permission bits and the setuid, setgid and sticky bits. Only
+	// SFTP listings fill it, and a symlink has none: its own bits mean nothing.
 	Mode fs.FileMode
 }
 

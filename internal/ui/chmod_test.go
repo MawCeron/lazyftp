@@ -140,3 +140,36 @@ func TestTheAppEnablesChmodOnlyForSFTP(t *testing.T) {
 		}
 	}
 }
+
+func TestSpecialBitsOfTheItemSurviveTheNewMode(t *testing.T) {
+	p := remoteFiles(t, model.FileInfo{Name: "shared", Mode: 0o775 | fs.ModeSetgid})
+	p, _ = pressM(p)
+	if p.chmodInput.Value() != "775" {
+		t.Fatalf("pre-fill = %q, want 775", p.chmodInput.Value())
+	}
+	p.chmodInput.SetValue("770")
+
+	_, cmd := p.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+
+	msg := cmd().(chmodMsg)
+	if len(msg.Keep) != 1 || msg.Keep[0] != fs.ModeSetgid {
+		t.Errorf("Keep = %v, want the setgid bit kept", msg.Keep)
+	}
+}
+
+func TestChmodAppliesTheKeptBitsOnTopOfTheMode(t *testing.T) {
+	stub := &stubClient{}
+	runChmod(t, connectedTo(stub, nil), chmodMsg{Panel: "Remote", Targets: []string{"/srv/shared"}, Mode: 0o770, Keep: []fs.FileMode{fs.ModeSetgid}})
+
+	if got := stub.chmods["/srv/shared"]; got != 0o770|fs.ModeSetgid {
+		t.Errorf("chmod applied %v, want 770 with setgid", got)
+	}
+}
+
+func TestAnItemWithNoReportedModeStartsTheInputEmpty(t *testing.T) {
+	p, _ := pressM(remoteFiles(t, model.FileInfo{Name: "link", Type: model.FileTypeSymlink}))
+
+	if !p.chmodding || p.chmodInput.Value() != "" {
+		t.Errorf("chmodding %v, value %q; want the input open and empty", p.chmodding, p.chmodInput.Value())
+	}
+}

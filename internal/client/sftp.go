@@ -369,7 +369,7 @@ func (c *SFTPClient) List(path string) ([]model.FileInfo, error) {
 			ModTime:  e.ModTime(),
 			Type:     fileType,
 			IsHidden: len(e.Name()) > 0 && e.Name()[0] == '.',
-			Mode:     e.Mode().Perm(),
+			Mode:     listedMode(e.Mode()),
 		})
 	}
 
@@ -461,6 +461,15 @@ func (c *SFTPClient) KeepMode(original, replacement string) error {
 		}
 		return cl.Chmod(replacement, info.Mode().Perm())
 	})
+}
+
+// listedMode keeps the bits chmod can set. A symlink reports none, because
+// Chmod would change its target, not the link.
+func listedMode(m os.FileMode) fs.FileMode {
+	if m&os.ModeSymlink != 0 {
+		return 0
+	}
+	return m & (fs.ModePerm | fs.ModeSetuid | fs.ModeSetgid | fs.ModeSticky)
 }
 
 func (c *SFTPClient) Chmod(path string, mode fs.FileMode) error {
