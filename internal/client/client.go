@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"io/fs"
 	"time"
 
 	"github.com/MawCeron/lazyftp/internal/model"
@@ -23,6 +24,8 @@ type Client interface {
 	// Getwd is the directory the server puts a session in after login.
 	Getwd() (string, error)
 	Rename(oldPath, newPath string) error
+	// Chmod sets the permission bits of path. Only SFTP can; FTP returns an error.
+	Chmod(path string, mode fs.FileMode) error
 	// KeepMode gives replacement the permission bits of original, if original
 	// exists. Only SFTP can; on FTP it does nothing.
 	KeepMode(original, replacement string) error

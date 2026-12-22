@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -278,6 +279,11 @@ func (c *FTPClient) Getwd() (string, error) {
 		return "", fmt.Errorf("no active connection")
 	}
 	return c.conn.Getwd()
+}
+
+// Chmod always fails: FTP has no standard command for it.
+func (c *FTPClient) Chmod(string, fs.FileMode) error {
+	return errors.New("permissions can only be changed over SFTP")
 }
 
 // KeepMode does nothing: FTP has no portable way to read or set permissions.

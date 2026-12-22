@@ -1,6 +1,7 @@
 package model
 
 import (
+	"io/fs"
 	"time"
 )
 
@@ -18,6 +19,9 @@ type FileInfo struct {
 	ModTime  time.Time
 	Type     FileType
 	IsHidden bool
+
+	// Mode holds the permission bits only. Only SFTP listings fill it.
+	Mode fs.FileMode
 }
 
 func (f FileInfo) IsDir() bool {

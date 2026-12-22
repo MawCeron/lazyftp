@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"image/color"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -28,6 +29,21 @@ type stubClient struct {
 	// wd and wdErr are what Getwd answers; no wd means the root.
 	wd    string
 	wdErr error
+
+	// chmods records each Chmod; chmodErr makes the one on a path fail.
+	chmods   map[string]fs.FileMode
+	chmodErr map[string]error
+}
+
+func (s *stubClient) Chmod(path string, mode fs.FileMode) error {
+	if err := s.chmodErr[path]; err != nil {
+		return err
+	}
+	if s.chmods == nil {
+		s.chmods = map[string]fs.FileMode{}
+	}
+	s.chmods[path] = mode
+	return nil
 }
 
 func (s *stubClient) Getwd() (string, error) {

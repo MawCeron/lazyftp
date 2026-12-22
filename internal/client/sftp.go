@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net"
 	"os"
 	"strconv"
@@ -368,6 +369,7 @@ func (c *SFTPClient) List(path string) ([]model.FileInfo, error) {
 			ModTime:  e.ModTime(),
 			Type:     fileType,
 			IsHidden: len(e.Name()) > 0 && e.Name()[0] == '.',
+			Mode:     e.Mode().Perm(),
 		})
 	}
 
@@ -458,6 +460,12 @@ func (c *SFTPClient) KeepMode(original, replacement string) error {
 			return err
 		}
 		return cl.Chmod(replacement, info.Mode().Perm())
+	})
+}
+
+func (c *SFTPClient) Chmod(path string, mode fs.FileMode) error {
+	return c.do("CHMOD "+path, true, func(cl *sftp.Client) error {
+		return cl.Chmod(path, mode)
 	})
 }
 
