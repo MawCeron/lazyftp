@@ -73,7 +73,7 @@ Real-time progress with the direction, speed and time left shown, recursive dire
 <td width="50%" valign="top">
 
 ### File operations
-Create, rename and delete files and directories on either panel. Hidden files stay hidden until you toggle them, per panel.
+Create, rename and delete files and directories on either panel. Over SFTP you can also change the permissions of remote files. Hidden files stay hidden until you toggle them, per panel.
 
 </td>
 <td width="50%" valign="top">
@@ -361,6 +361,7 @@ press `?`.
 | `Ctrl+N` | Create a directory — `Enter` to confirm, `Esc` to cancel |
 | `F2` | Rename the selected file or directory — `Enter` to confirm, `Esc` to cancel |
 | `d` | Delete the selected or marked files — `Enter` to confirm, `Esc` to cancel |
+| `m` | Change the permissions of the selected or marked files (SFTP only) — type the mode in octal, `Enter` to apply, `Esc` to cancel |
 
 ### Log & Processes
 

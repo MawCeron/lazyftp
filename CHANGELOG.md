@@ -34,6 +34,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The Remote panel opens in the working directory the server reports after login, usually the
   user's home, instead of always `/`. If the server does not report one, it opens `/` and the Log
   says why. ([#94](https://github.com/MawCeron/lazyftp/issues/94))
+- `m` in the Remote panel changes the permissions of the selected or marked files over SFTP. Type
+  the mode in octal, such as `644` or `0644`, and press `Enter`. FTP and FTPS report that the
+  operation is unavailable. ([#10](https://github.com/MawCeron/lazyftp/issues/10))
 
 ### Changed
 

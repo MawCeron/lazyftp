@@ -260,8 +260,8 @@ a limit logs it after the `Stopped` line.
 
 Everything that reaches a server goes through one interface, `client.Client` in
 `internal/client/client.go`. It declares what lazyftp needs a server to do — connect and
-disconnect, list a directory, upload, download, make a directory, rename, delete — and nothing
-else. Paths are plain strings, listings come back as `[]model.FileInfo`, and progress is reported
+disconnect, list a directory, upload, download, make a directory, rename, change permissions,
+delete — and nothing else. Paths are plain strings, listings come back as `[]model.FileInfo`, and progress is reported
 through a
 `func(int64)` callback that fires as bytes move.
 
@@ -376,6 +376,12 @@ Operations run through `do`. One that is safe to repeat — a listing, a transfe
 `MkdirAll` — runs again on the new session. One that is not — a rename or a delete, which the
 server may have finished before the drop — reports the loss instead and leaves the session ready
 for the next try. Remote paths are absolute, so the panel's current directory survives untouched.
+
+`Client.Chmod` is on the interface, and `FileInfo.Mode` carries the permission bits an SFTP listing
+reports. FTP has no standard command for it, so `FTPClient.Chmod` returns an error, and the Remote
+panel opens the permissions input only when the App has marked the connection as SFTP. Applying a
+mode is safe to repeat, so `SFTPClient.Chmod` runs again on a new session after a drop. The command
+tries every target and returns one result per target, so one refusal does not hide the others.
 
 Several goroutines usually see the same failure, since every transfer is its own goroutine.
 `recMu` lets the first dial while the rest wait and then find the new session already installed;
