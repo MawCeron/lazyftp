@@ -67,6 +67,7 @@ type App struct {
 	// is the server they belong to.
 	pendingPath string
 	connServer  config.Connection
+	pending     *pendingDialog
 
 	client  client.Client
 	manager *transfer.Manager
@@ -385,6 +386,10 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 		if a.quit != nil {
 			return a.updateQuitDialog(msg)
+		}
+
+		if a.pending != nil {
+			return a.answerPending(msg)
 		}
 
 		// The host key question holds the connection attempt open, so nothing
@@ -770,6 +775,9 @@ func (a App) render() string {
 	// onto the real, already-rendered view instead of a blanked canvas: it's
 	// a small lookup, not a mode the panels need to disappear under, so the
 	// listing stays visible behind it even where the box overlaps it.
+	if a.pending != nil {
+		return a.withOverlay(base, a.pending.View(a.width))
+	}
 	if a.quit != nil {
 		return a.withOverlay(base, a.quit.View(a.width))
 	}
@@ -912,6 +920,7 @@ func (a App) hintsView() string {
 
 	km := footerKeyMap{
 		focus:        a.focus,
+		pending:      a.pending != nil,
 		quitting:     a.quit != nil,
 		stopping:     a.quit != nil && a.quit.stopping,
 		cancelling:   a.cancelling != nil,
