@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image/color"
+	"math"
 	"strings"
 	"unicode"
 
@@ -48,10 +49,35 @@ func isBidiControl(r rune) bool {
 // pill renders text as a solid-colored block, the segmented status-bar style
 // (lualine, airline) instead of a single flat-colored line: each piece of
 // information gets its own color instead of blending into the bar.
+// onColor is the text color that reads best on bg: near black or near white,
+// whichever has the greater contrast. A pill sits on any palette color, from
+// the pale yellow of a dark theme's marks to the deep green of a light one's
+// accent, so no single text color reads on all of them.
+func onColor(bg color.Color) color.Color {
+	dark, light := lipgloss.Color("#141414"), lipgloss.Color("#FAFAFA")
+	if relativeLuminance(bg) > 0.179 {
+		return dark
+	}
+	return light
+}
+
+// relativeLuminance is the WCAG measure: 0 for black, 1 for white.
+func relativeLuminance(c color.Color) float64 {
+	r, g, b, _ := c.RGBA()
+	lin := func(v uint32) float64 {
+		x := float64(v) / 0xffff
+		if x <= 0.03928 {
+			return x / 12.92
+		}
+		return math.Pow((x+0.055)/1.055, 2.4)
+	}
+	return 0.2126*lin(r) + 0.7152*lin(g) + 0.0722*lin(b)
+}
+
 func pill(bg color.Color, text string) string {
 	return lipgloss.NewStyle().
 		Background(bg).
-		Foreground(colorEmphasis).
+		Foreground(onColor(bg)).
 		Bold(true).
 		Padding(0, 1).
 		Render(text)

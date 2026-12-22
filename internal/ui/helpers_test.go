@@ -1,9 +1,12 @@
 package ui
 
 import (
+	"math"
 	"strings"
 	"testing"
 	"unicode"
+
+	"charm.land/lipgloss/v2"
 )
 
 // The bug this guards against: Height(N) on the box is N's own total row
@@ -132,6 +135,17 @@ func requireNoHostileBytes(t *testing.T, what, out string) {
 	for _, bad := range hostileBytes {
 		if strings.Contains(out, bad) {
 			t.Errorf("%s carries %q", what, bad)
+		}
+	}
+}
+
+func TestPillTextReadsOnEveryPaletteColor(t *testing.T) {
+	for _, hex := range []string{"#EFB050", "#5DCAA5", "#97C459", "#8A8F9B", "#854F0B", "#0F6E56", "#57554C", "#3B6D11"} {
+		bg := lipgloss.Color(hex)
+		a, b := relativeLuminance(bg), relativeLuminance(onColor(bg))
+		hi, lo := math.Max(a, b), math.Min(a, b)
+		if ratio := (hi + 0.05) / (lo + 0.05); ratio < 4.5 {
+			t.Errorf("pill text on %s is %.2f:1", hex, ratio)
 		}
 	}
 }
