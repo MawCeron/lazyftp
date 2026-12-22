@@ -31,6 +31,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Running transfers show their speed and the estimated time left in the Processes panel, refreshed
   once a second. A transfer that moves no data for 5 seconds shows `stalled`.
   ([#46](https://github.com/MawCeron/lazyftp/issues/46))
+- The Remote panel opens in the working directory the server reports after login, usually the
+  user's home, instead of always `/`. If the server does not report one, it opens `/` and the Log
+  says why. ([#94](https://github.com/MawCeron/lazyftp/issues/94))
 
 ### Changed
 

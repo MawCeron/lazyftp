@@ -193,6 +193,12 @@ again when `Esc` abandons one, and the result carries the number it was started 
 whose number no longer matches is dropped and its connection closed, which is what stops an
 abandoned attempt from connecting the application after the user has moved on.
 
+`Client.Getwd` is on the interface because all three clients can answer it, so none can lack it
+unnoticed. The connect command calls `remoteStartDir` once `Connect` succeeds and carries the
+directory, and a note when it had to fall back to `/`, in `connectedMsg`. `handleConnected` logs the
+note and opens the directory. A directory that answers but cannot be listed is not retried at `/`:
+the usual listing error names it.
+
 ### When the destination exists
 
 A `transfer.Job` carries what to do when its destination exists. `OnExisting` is `Ask`,

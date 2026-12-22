@@ -175,6 +175,8 @@ Press `Ctrl+L` to open the connection dialog:
 Press `Enter` to connect, `Esc` to close the dialog or give up on an attempt that is taking too
 long. Once connected, the status line shows the protocol, user, host and connection state.
 
+After login, the Remote panel opens in the directory the server puts you in, usually your home, instead of `/`. If the server cannot say, the panel opens `/` and the Log says so: `Could not read the server's working directory (<error>); opening /`.
+
 Changing the host, the user or the protocol empties the Pass field, so a password typed or loaded
 for one server is never sent to another.
 
