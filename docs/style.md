@@ -148,5 +148,5 @@ be fixed without changing it. The commits say so.
 badly — what may not run inside `Update`, where paths must not share code, which goroutines need
 their own `recover`. Read those before a first patch; this file can wait until review.
 
-[CONTRIBUTING.md](CONTRIBUTING.md) covers picking up an issue, branching, commit messages and what
+[CONTRIBUTING.md](../.github/CONTRIBUTING.md) covers picking up an issue, branching, commit messages and what
 is in scope for the project at all.

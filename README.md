@@ -496,18 +496,18 @@ See [ROADMAP.md](ROADMAP.md) for what each release contains and why, or the
 | [ROADMAP.md](ROADMAP.md) | What each release is for, and why the issues are ordered as they are |
 | [docs/architecture.md](docs/architecture.md) | Where things live, how a keystroke becomes a transfer, the rules that are easy to break |
 | [docs/style.md](docs/style.md) | What a patch is expected to look like — comments, naming, errors, tests |
-| [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) | Picking up an issue, branching, commits, and what is in scope |
-| [docs/SECURITY.md](docs/SECURITY.md) | How to report a vulnerability privately, and which versions get fixes |
+| [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) | Picking up an issue, branching, commits, and what is in scope |
+| [.github/SECURITY.md](.github/SECURITY.md) | How to report a vulnerability privately, and which versions get fixes |
 
 <img src="https://capsule-render.vercel.app/api?type=rect&color=0:1E1E1E,100:5DCAA5&height=1" width="100%" />
 
 ## Contributing
 
-Pull requests are welcome — see [CONTRIBUTING.md](docs/CONTRIBUTING.md).
+Pull requests are welcome — see [CONTRIBUTING.md](.github/CONTRIBUTING.md).
 
 For anything larger than a fix, open an issue before writing code.
 
-To report a vulnerability, do not open an issue: follow [SECURITY.md](docs/SECURITY.md).
+To report a vulnerability, do not open an issue: follow [SECURITY.md](.github/SECURITY.md).
 
 <a href="https://github.com/MawCeron/lazyftp/graphs/contributors">
   <img src="https://contrib.rocks/image?repo=MawCeron/lazyftp" alt="Contributors" />

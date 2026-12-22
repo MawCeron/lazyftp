@@ -13,11 +13,11 @@ are self-contained and don't need any prior knowledge of the codebase.
 [ROADMAP.md](../ROADMAP.md) says what each release is for and why the issues are ordered the way
 they are. If what you have in mind isn't there, open an issue before writing code.
 
-[architecture.md](architecture.md) is the map of the codebase: where things live, how a
+[architecture.md](../docs/architecture.md) is the map of the codebase: where things live, how a
 keystroke becomes a transfer, and the rules that are easy to break. Its first two sections are
 enough for most changes.
 
-[style.md](style.md) says what a patch is expected to look like — comments, naming, errors, tests.
+[style.md](../docs/style.md) says what a patch is expected to look like — comments, naming, errors, tests.
 
 ## Branches
 
