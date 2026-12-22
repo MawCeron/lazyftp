@@ -37,6 +37,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `m` in the Remote panel changes the permissions of the selected or marked files over SFTP. Type
   the mode in octal, such as `644` or `0644`, and press `Enter`. FTP and FTPS report that the
   operation is unavailable. ([#10](https://github.com/MawCeron/lazyftp/issues/10))
+- Transfers still queued or running when you quit are remembered. The next time you connect to the
+  same server, lazyftp lists them and `Enter` queues them again as new transfers, `d` discards
+  them, and `Esc` keeps them for later.
+  ([#6](https://github.com/MawCeron/lazyftp/issues/6))
 
 ### Changed
 

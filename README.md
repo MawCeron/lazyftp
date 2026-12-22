@@ -278,6 +278,12 @@ goes back, and a second `Ctrl+C` quits at once. If a partial file may remain (on
 deleted in time, or an upload that could not be moved into place), lazyftp prints its path when
 the screen closes. With nothing in flight, `q` quits immediately.
 
+Transfers that were still queued or running when you confirmed the quit are written to
+`pending.toml`, next to `history.toml` in the config directory. The next time you connect to the
+same server, lazyftp lists them: `Enter` queues them again as new transfers, `d` discards them, and
+`Esc` keeps them for the next connection. Nothing is written when you disconnect with `Ctrl+X`, and
+a missing or unreadable file never stops lazyftp from starting.
+
 When a file you transfer already exists at the destination, lazyftp asks before writing anything:
 `o` overwrites it, `s` skips it and `r` transfers it under the first free numbered name
 (`report.pdf.1`, then `report.pdf.2`). When several files in a batch exist, `a` gives the same

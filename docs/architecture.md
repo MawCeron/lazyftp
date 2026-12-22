@@ -59,6 +59,14 @@ which `run` tracks until its cleanup ends, and the part of an upload kept becaus
 moved into place. `main` reads it from the final model and prints it to stderr, because the Log
 disappears with the screen. A second `Ctrl+C` skips the wait.
 
+Confirming the quit also records what was unfinished. `Manager.Pending` lists the jobs that were
+enqueued and have not ended, a folder counting as one, and `App.recordPending` appends them to
+`pending.toml` before `Stop` runs, because `Stop` cancels every job and the manager forgets them.
+Each entry carries the server it belongs to. On connecting, `offerPending` keeps the entries whose
+server matches by `Connection.SameServer` and opens `pendingDialog`. `Enter` and `d` remove that
+server's entries from the file, `Esc` leaves them, and entries of other servers are never touched.
+Re-queued jobs go through `App.enqueue` as new jobs with no resume state.
+
 Inside `client`, `client.go` declares the interface and the dial timeout, `protocol.go` holds the
 protocol type and the factory, and `ftp.go` and `sftp.go` are the two implementations. `sftp.go`
 also owns session recovery, with `sshauth.go` (how to authenticate) and `hostkey.go` (who to trust)
