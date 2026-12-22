@@ -38,6 +38,9 @@ type fakeFTP struct {
 	// refuseLogin answers PASS with 530, as a wrong password gets.
 	refuseLogin bool
 
+	// pwdReply is the whole reply to PWD; empty means the root.
+	pwdReply string
+
 	mu      sync.Mutex
 	lines   []string
 	dataVia string
@@ -173,7 +176,11 @@ func (s *fakeFTP) serve(c net.Conn) {
 			}
 			reply("230 logged in")
 		case "PWD":
-			reply(`257 "/" is the current directory`)
+			if s.pwdReply != "" {
+				reply(s.pwdReply)
+			} else {
+				reply(`257 "/" is the current directory`)
+			}
 		case "TYPE", "OPTS", "NOOP", "PBSZ", "PROT":
 			reply("200 ok")
 		case "MKD":

@@ -461,6 +461,15 @@ func (c *SFTPClient) KeepMode(original, replacement string) error {
 	})
 }
 
+func (c *SFTPClient) Getwd() (string, error) {
+	var dir string
+	err := c.do("GETWD", true, func(cl *sftp.Client) (err error) {
+		dir, err = cl.Getwd()
+		return err
+	})
+	return dir, err
+}
+
 func (c *SFTPClient) Delete(path string, isDir bool) error {
 	return c.do("REMOVE "+path, false, func(cl *sftp.Client) error {
 		if isDir {

@@ -20,6 +20,8 @@ type Client interface {
 	Upload(ctx context.Context, localPath, remotePath string, progress func(int64)) error
 	Download(ctx context.Context, remotePath, localPath string, progress func(int64)) error
 	Mkdir(path string) error
+	// Getwd is the directory the server puts a session in after login.
+	Getwd() (string, error)
 	Rename(oldPath, newPath string) error
 	// KeepMode gives replacement the permission bits of original, if original
 	// exists. Only SFTP can; on FTP it does nothing.

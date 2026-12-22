@@ -272,6 +272,14 @@ func (c *FTPClient) Rename(oldPath, newPath string) error {
 	return c.conn.Rename(oldPath, newPath)
 }
 
+// Getwd asks the server for its working directory with PWD.
+func (c *FTPClient) Getwd() (string, error) {
+	if c.conn == nil {
+		return "", fmt.Errorf("no active connection")
+	}
+	return c.conn.Getwd()
+}
+
 // KeepMode does nothing: FTP has no portable way to read or set permissions.
 func (c *FTPClient) KeepMode(string, string) error { return nil }
 

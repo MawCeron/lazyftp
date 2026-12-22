@@ -24,6 +24,20 @@ import (
 // attempt has to close whatever the attempt opened.
 type stubClient struct {
 	disconnected bool
+
+	// wd and wdErr are what Getwd answers; no wd means the root.
+	wd    string
+	wdErr error
+}
+
+func (s *stubClient) Getwd() (string, error) {
+	if s.wdErr != nil {
+		return "", s.wdErr
+	}
+	if s.wd == "" {
+		return "/", nil
+	}
+	return s.wd, nil
 }
 
 func (s *stubClient) Connect(host, user, pass string, port int) error { return nil }

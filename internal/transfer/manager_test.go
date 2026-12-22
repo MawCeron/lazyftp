@@ -81,6 +81,7 @@ func (c *dirClient) Download(_ context.Context, remotePath, _ string, _ func(int
 	}
 	return nil
 }
+func (c *dirClient) Getwd() (string, error) { return "/", nil }
 func (c *dirClient) Mkdir(path string) error {
 	c.mkdirCalls = append(c.mkdirCalls, path)
 	return c.mkdirErr[path]
