@@ -315,6 +315,10 @@ func TestAnUploadDifferingOnlyInCaseAsksNothing(t *testing.T) {
 }
 
 func TestWithoutFoldingCaseStaysDistinct(t *testing.T) {
+	old := transfer.Fold
+	transfer.Fold = func(name string) string { return name }
+	t.Cleanup(func() { transfer.Fold = old })
+
 	if _, ok := newConflictDialog(downloads("Report.pdf"), files("report.pdf")); ok {
 		t.Error("asked about names that differ in case on a case-sensitive system")
 	}
