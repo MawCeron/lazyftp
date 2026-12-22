@@ -201,3 +201,18 @@ func TestReconnectingToAnotherServerDropsTheOldDialog(t *testing.T) {
 		t.Errorf("the file holds %v, want nas.lan's entry untouched", pendingNames(got))
 	}
 }
+
+func TestTheQuitDialogIsDrawnAboveThePendingOne(t *testing.T) {
+	a, _, _ := offered(t, entry("marker.bin", "/tmp"))
+	a.focus = focusLocal
+	a.quit = &quitDialog{n: 0}
+
+	view := a.View().Content
+
+	if !strings.Contains(view, "No transfers are running.") {
+		t.Error("the quit dialog is not on screen, though it takes the keys")
+	}
+	if strings.Contains(view, "marker.bin") {
+		t.Error("the pending dialog is drawn over the one that takes the keys")
+	}
+}

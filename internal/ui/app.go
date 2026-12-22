@@ -779,11 +779,13 @@ func (a App) render() string {
 	// onto the real, already-rendered view instead of a blanked canvas: it's
 	// a small lookup, not a mode the panels need to disappear under, so the
 	// listing stays visible behind it even where the box overlaps it.
-	if a.pending != nil {
-		return a.withOverlay(base, a.pending.View(a.width))
-	}
+	// The quit dialog takes the keys before the pending one does, so it is the
+	// one to draw.
 	if a.quit != nil {
 		return a.withOverlay(base, a.quit.View(a.width))
+	}
+	if a.pending != nil {
+		return a.withOverlay(base, a.pending.View(a.width))
 	}
 	if a.fileInfoOpen {
 		return a.withOverlay(base, fileInfoView(a.fileInfoFile, a.width))
