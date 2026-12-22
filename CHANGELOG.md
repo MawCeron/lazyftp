@@ -69,6 +69,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   ([#47](https://github.com/MawCeron/lazyftp/issues/47))
 - A transfer that crashed stayed "in progress" in the Processes panel for the rest of the
   session. Its row is now marked as failed.
+- On Windows and macOS, a download replaced a file whose name differed only in case, such as
+  `Report.pdf` over `report.pdf`, without asking, and two remote files such as `a.txt` and `A.txt`
+  ended up as one local file. Both now get the same question as any file that exists, and renaming
+  picks a name that is free whichever the case. Uploads are not affected.
+  ([#137](https://github.com/MawCeron/lazyftp/issues/137))
 
 ## [0.4.4] - 2026-12-08
 

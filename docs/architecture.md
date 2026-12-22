@@ -230,6 +230,13 @@ on its context. `App` keeps the questions in `conflicts` and shows the oldest; a
 becomes the policy for the rest of the folder: the files of one folder job share the policy
 through a pointer, so the answer reaches every level below. A rename always answers one file.
 
+Downloads compare names through `transfer.Fold`, which lowercases them on Windows and macOS and
+leaves them as they are elsewhere. The conflict dialog, the level listing a folder download reads
+and `lookup` all key their maps by the folded name, and `settle` adds each file it lets through to
+that listing, so a later name that folds to the same one asks. It can ask when a case-sensitive
+volume would not need it, and it never overwrites unasked. Uploads keep exact names, because the
+server's filesystem decides.
+
 Whatever the answer, a job writes to `partPath()`, a hidden `.<destName>.part` in the destination
 directory. `place` moves it to `destPath()` once the client returns without an error and the last
 count the progress callback reported matches `expectedSize`. An upload stats the local file at

@@ -295,7 +295,9 @@ In one-by-one mode the transfer pauses at each file that exists while the other 
 running. There `Esc` skips the file, `a` applies the answer to the rest of the folder and `c`
 cancels the transfer. A file that appears after the panel was listed is asked about the same way.
 A file never replaces a folder of the same name, or the reverse, so only skip and rename are
-offered. Skipped and renamed files are written to the Log.
+offered. Skipped and renamed files are written to the Log. When downloading on Windows and macOS,
+names that differ only in case count as the same file, and so do two remote files that would land
+on one local name.
 
 A name the server sends that is not a single file name, such as `..` or one with a slash in it, is
 skipped and written to the Log, and the rest of the folder goes on. Control characters and
