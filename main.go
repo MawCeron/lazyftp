@@ -51,6 +51,7 @@ func main() {
 	if cfgPathErr == nil {
 		cfg, cfgErr = config.Load(cfgPath)
 	}
+	pendingPath, pendingPathErr := config.PendingPath()
 	historyPath, historyPathErr := config.HistoryPath()
 	if historyPathErr == nil {
 		history, historyErr = config.Load(historyPath)
@@ -102,6 +103,9 @@ func main() {
 	app = applyTheme(app, cfg.Theme)
 	if historyPathErr == nil {
 		app = app.WithHistory(historyPath, history, historyErr)
+	}
+	if pendingPathErr == nil {
+		app = app.WithPendingPath(pendingPath)
 	}
 	if sshPathErr == nil {
 		app = app.WithSSHHosts(sshHosts, sshErr)

@@ -98,6 +98,7 @@ func (a App) updateQuitDialog(msg tea.KeyPressMsg) (App, tea.Cmd) {
 		if a.manager == nil {
 			return a.quitNow()
 		}
+		a = a.recordPending()
 		d := *a.quit
 		d.stopping = true
 		a.quit = &d

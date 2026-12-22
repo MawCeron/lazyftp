@@ -63,6 +63,11 @@ type App struct {
 	history     []config.Connection
 	historyPath string
 
+	// pendingPath is where unfinished transfers are written, and connServer
+	// is the server they belong to.
+	pendingPath string
+	connServer  config.Connection
+
 	client  client.Client
 	manager *transfer.Manager
 	program func() *tea.Program
@@ -1130,7 +1135,9 @@ func (a App) handleConnected(msg connectedMsg) (App, tea.Cmd) {
 		a.log = a.log.Add(msg.note, LogInfo)
 	}
 	a.log = a.log.Add("Connected to "+msg.addr, LogSuccess)
-	a = a.recordRecent(config.Connection{Host: msg.host, User: msg.user, Port: msg.port, Protocol: msg.protocol.String(), IdentityFile: msg.identity})
+	conn := config.Connection{Host: msg.host, User: msg.user, Port: msg.port, Protocol: msg.protocol.String(), IdentityFile: msg.identity}
+	a.connServer = conn
+	a = a.recordRecent(conn)
 	if c, ok := msg.client.(interface{ AuthMethod() string }); ok {
 		a.log = a.log.Add("Authenticated with "+c.AuthMethod(), LogInfo)
 	}
