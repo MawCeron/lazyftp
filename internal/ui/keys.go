@@ -43,6 +43,7 @@ var (
 	// f2, not "r": "r" is already refresh (#7).
 	keyRename = key.NewBinding(key.WithKeys("f2"), key.WithHelp("f2", "rename"))
 	keyDelete = key.NewBinding(key.WithKeys("d"), key.WithHelp("d", "delete"))
+	keyChmod  = key.NewBinding(key.WithKeys("m"), key.WithHelp("m", "permissions"))
 
 	// esc/enter while a panel's jump-to-path input is focused; separate
 	// display copies of the shared keyEsc/keySubmit below so the footer and
@@ -61,6 +62,9 @@ var (
 	// for the same reason keyJumpGo/keyJumpCancel exist separately above.
 	keyRenameConfirm = key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "rename"))
 	keyRenameCancel  = key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "cancel"))
+
+	keyChmodConfirm = key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "apply"))
+	keyChmodCancel  = key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "cancel"))
 
 	// esc/enter while a panel's delete confirmation is showing; own display
 	// copies for the same reason keyJumpGo/keyJumpCancel exist separately
@@ -202,7 +206,7 @@ func helpGroups() [][]key.Binding {
 	up, down, pageUp, pageDown := scrollKeys()
 	return [][]key.Binding{
 		{keyQuit, keyHelp, keyConnect, keyDisconnect, keySwitch, keySwitchZone, keyUpload, keyDownload, keyCancelTransfers},
-		{keyOpen, keyUp, keyMark, keyTransfer, keyRefresh, keySortNext, keySortFlip, keyJump, keyToggleHidden, keyMkdir, keyRename, keyDelete},
+		{keyOpen, keyUp, keyMark, keyTransfer, keyRefresh, keySortNext, keySortFlip, keyJump, keyToggleHidden, keyMkdir, keyRename, keyDelete, keyChmod},
 		{up, down, pageUp, pageDown},
 		{keyNextField, keyPrevField, keyProtocol, keySubmit, keyFavorites, keyHistory, keySaveFavorite, keyCancelConnection},
 	}

@@ -1117,6 +1117,7 @@ func (a App) handleConnected(msg connectedMsg) (App, tea.Cmd) {
 	a.connUser = msg.user
 	a.connAddr = msg.addr
 	a.connProtocol = msg.protocol
+	a.remote.canChmod = msg.protocol == client.SFTP
 	a.focus = focusLocal
 	if msg.note != "" {
 		a.log = a.log.Add(msg.note, LogInfo)

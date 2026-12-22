@@ -216,6 +216,11 @@ type Panel struct {
 	renamingName string // the file's name when rename was triggered, since renameInput's own value changes as the user edits it
 	renameInput  textinput.Model
 
+	chmodding    bool
+	chmodInput   textinput.Model
+	chmodTargets []string // full paths taken when m was pressed
+	canChmod     bool     // set by the App: only an SFTP connection can
+
 	deleting      bool
 	deletingFiles []model.FileInfo // snapshot of selectedFiles() taken when delete was triggered
 }
@@ -290,6 +295,9 @@ func NewPanel(title string, local bool) Panel {
 	rename := textinput.New()
 	rename.Prompt = ""
 
+	chmod := textinput.New()
+	chmod.Prompt = ""
+
 	return Panel{
 		title:       title,
 		path:        "/",
@@ -300,6 +308,7 @@ func NewPanel(title string, local bool) Panel {
 		jumpInput:   jump,
 		createInput: create,
 		renameInput: rename,
+		chmodInput:  chmod,
 	}
 }
 
@@ -416,6 +425,7 @@ func (p Panel) SetSize(width, height int) Panel {
 	p.jumpInput.SetWidth(max(listWidth-2, 1))
 	p.createInput.SetWidth(max(listWidth-2, 1))
 	p.renameInput.SetWidth(max(listWidth-2, 1))
+	p.chmodInput.SetWidth(max(listWidth-2, 1))
 	return p
 }
 
@@ -503,6 +513,28 @@ func (p Panel) Update(msg tea.Msg) (Panel, tea.Cmd) {
 			return p, cmd
 		}
 
+		if p.chmodding {
+			switch {
+			case key.Matches(msg, keyChmodConfirm):
+				p.chmodding = false
+				input := strings.TrimSpace(p.chmodInput.Value())
+				mode, err := parseMode(input)
+				if err != nil {
+					return p, logCmd(fmt.Sprintf("Invalid mode %q: use 3 or 4 octal digits, up to 0777", input), LogError)
+				}
+				panel, targets := p.title, p.chmodTargets
+				return p, func() tea.Msg {
+					return chmodMsg{Panel: panel, Targets: targets, Mode: mode}
+				}
+			case key.Matches(msg, keyChmodCancel):
+				p.chmodding = false
+				return p, nil
+			}
+			var cmd tea.Cmd
+			p.chmodInput, cmd = p.chmodInput.Update(msg)
+			return p, cmd
+		}
+
 		if p.deleting {
 			switch {
 			case key.Matches(msg, keyDeleteConfirm):
@@ -554,6 +586,24 @@ func (p Panel) Update(msg tea.Msg) (Panel, tea.Cmd) {
 				p.renameInput.SetValue(item.file.Name)
 				p.renameInput.CursorEnd()
 				p.renameInput.Focus()
+				return p, nil
+
+			case key.Matches(msg, keyChmod) && !p.local:
+				if !p.canChmod {
+					return p, logCmd("permissions can only be changed over SFTP", LogError)
+				}
+				item, ok := p.list.SelectedItem().(fileItem)
+				if !ok {
+					return p, nil
+				}
+				p.chmodTargets = p.chmodTargets[:0:0]
+				for _, f := range p.selectedFiles() {
+					p.chmodTargets = append(p.chmodTargets, p.childPath(f.Name))
+				}
+				p.chmodding = true
+				p.chmodInput.SetValue(fmt.Sprintf("%03o", item.file.Mode))
+				p.chmodInput.CursorEnd()
+				p.chmodInput.Focus()
 				return p, nil
 
 			case key.Matches(msg, keyDelete):
@@ -677,6 +727,10 @@ func (p Panel) View(width, height int, active bool, diff diffMarks) string {
 	case p.renaming:
 		prompt := lipgloss.NewStyle().Foreground(colorAccent).Bold(true).Render("*")
 		pathLine = prompt + " " + p.renameInput.View()
+
+	case p.chmodding:
+		prompt := lipgloss.NewStyle().Foreground(colorAccent).Bold(true).Render("#")
+		pathLine = prompt + " " + p.chmodInput.View()
 
 	case p.deleting:
 		label := fmt.Sprintf("Delete %d items?", len(p.deletingFiles))
