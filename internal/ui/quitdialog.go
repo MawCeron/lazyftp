@@ -76,6 +76,9 @@ func (a App) askToQuit() (App, tea.Cmd) {
 func (a App) Leftovers() []string { return a.leftover }
 
 func (a App) quitNow() (App, tea.Cmd) {
+	if !a.pendingRecorded {
+		a = a.recordPending()
+	}
 	if a.manager != nil {
 		a.leftover = a.manager.Leftovers()
 	}

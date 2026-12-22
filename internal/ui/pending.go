@@ -72,7 +72,9 @@ func (a App) recordPending() App {
 	entries := append(existing, pendingFrom(a.connServer, jobs)...)
 	if err := config.SavePending(a.pendingPath, entries); err != nil {
 		a.log = a.log.Add("Could not save pending transfers: "+err.Error(), LogError)
+		return a
 	}
+	a.pendingRecorded = true
 	return a
 }
 

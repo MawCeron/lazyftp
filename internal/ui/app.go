@@ -69,6 +69,10 @@ type App struct {
 	connServer  config.Connection
 	pending     *pendingDialog
 
+	// pendingRecorded is set once the unfinished jobs are in the file, so a
+	// later way out does not write them again.
+	pendingRecorded bool
+
 	client  client.Client
 	manager *transfer.Manager
 	program func() *tea.Program

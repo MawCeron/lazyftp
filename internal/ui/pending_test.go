@@ -144,3 +144,29 @@ func TestCtrlCWhileStoppingDoesNotRecordTwice(t *testing.T) {
 		t.Errorf("file holds %v, want each job once", pendingNames(got))
 	}
 }
+
+func TestASecondCtrlCWithTheQuitQuestionOpenStillRecords(t *testing.T) {
+	a, path := quitting(t)
+
+	a, cmd := pressAll(a, keyMsg("q"), ctrlC)
+
+	if !quits(cmd) {
+		t.Fatal("the second ctrl+c did not quit")
+	}
+	got, _ := config.LoadPending(path)
+	if !reflect.DeepEqual(pendingNames(got), []string{"big.bin", "second.bin"}) {
+		t.Errorf("file holds %v, want both unfinished jobs", pendingNames(got))
+	}
+}
+
+func TestQuittingAfterTheStopDoesNotRecordAgain(t *testing.T) {
+	a, path := quitting(t)
+	a, cmd := pressAll(a, keyMsg("q"), enterKey)
+
+	pressAll(a, cmd()) // quitReadyMsg: the stop is over and the app quits
+
+	got, _ := config.LoadPending(path)
+	if !reflect.DeepEqual(pendingNames(got), []string{"big.bin", "second.bin"}) {
+		t.Errorf("file holds %v, want each job once", pendingNames(got))
+	}
+}
