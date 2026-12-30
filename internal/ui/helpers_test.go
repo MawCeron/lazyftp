@@ -1,12 +1,18 @@
 package ui
 
 import (
+	"bytes"
 	"math"
+	"os"
+	"os/exec"
 	"strings"
 	"testing"
 	"unicode"
 
+	"charm.land/bubbles/v2/list"
 	"charm.land/lipgloss/v2"
+	"github.com/MawCeron/lazyftp/internal/model"
+	"github.com/mattn/go-runewidth"
 )
 
 // The bug this guards against: Height(N) on the box is N's own total row
@@ -39,6 +45,45 @@ func TestTruncateHead(t *testing.T) {
 			got := truncateHead(c.s, c.width)
 			if got != c.want {
 				t.Errorf("truncateHead(%q, %d) = %q, want %q", c.s, c.width, got, c.want)
+			}
+		})
+	}
+}
+
+func TestAmbiguousCharactersAreMeasuredAlike(t *testing.T) {
+	for _, s := range []string{"…", "10°C", "α×β", "─│╭", "① ★", "文档"} {
+		if got, want := runewidth.StringWidth(s), lipgloss.Width(s); got != want {
+			t.Errorf("runewidth measures %q as %d cells, lipgloss as %d", s, got, want)
+		}
+	}
+
+	row := func(name string) int {
+		items := []list.Item{fileItem{file: model.FileInfo{Name: name}}}
+		var buf bytes.Buffer
+		fileDelegate{}.Render(&buf, list.New(items, fileDelegate{}, 80, 10), 0, items[0])
+		return lipgloss.Width(buf.String())
+	}
+	if got, want := row("10°C.txt"), row("10-C.txt"); got != want {
+		t.Errorf("the row of 10°C.txt is %d cells wide, the row of 10-C.txt %d", got, want)
+	}
+}
+
+// go-runewidth reads the locale once, before any test runs, so each locale needs
+// a process of its own. On Windows it asks the console instead of LC_ALL.
+func TestWidthsDoNotFollowTheLocale(t *testing.T) {
+	const agree = "TestAmbiguousCharactersAreMeasuredAlike"
+	for env, tests := range map[string]string{
+		"LC_ALL=en_US.UTF-8":    agree + "|TestTruncateHead",
+		"LC_ALL=zh_CN.UTF-8":    agree + "|TestTruncateHead",
+		"LC_ALL=ja_JP.UTF-8":    agree + "|TestTruncateHead",
+		"LC_ALL=ko_KR.UTF-8":    agree + "|TestTruncateHead",
+		"RUNEWIDTH_EASTASIAN=1": agree,
+	} {
+		t.Run(env, func(t *testing.T) {
+			cmd := exec.Command(os.Args[0], "-test.run=^("+tests+")$")
+			cmd.Env = append(os.Environ(), env)
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Errorf("%v\n%s", err, out)
 			}
 		})
 	}
