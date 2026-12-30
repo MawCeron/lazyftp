@@ -10,6 +10,13 @@ import (
 	"github.com/mattn/go-runewidth"
 )
 
+// Under a Chinese, Japanese or Korean locale go-runewidth counts ambiguous
+// characters such as "…" and "°" as two cells. Lipgloss and Bubble Tea do so
+// only when RUNEWIDTH_EASTASIAN is set.
+func init() {
+	runewidth.DefaultCondition.EastAsianWidth = lipgloss.Width("…") == 2
+}
+
 // printable makes text that came from a server safe to draw. Lipgloss and the
 // terminal act on the escape sequences they find in a string instead of
 // showing them, so a name with ESC in it can retitle the window, write to the

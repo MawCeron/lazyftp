@@ -600,6 +600,13 @@ for borders and titles, so a narrow enough window produces negative numbers that
 of derivation. The current code does, and `TestRenderingSurvivesAnyTerminalSize` is what keeps it
 that way.
 
+**Widths do not follow the locale.** Unicode leaves the width of characters such as `…`, `°` and
+`─` open: one cell, or two in an East Asian setting. go-runewidth decides by the locale. Lipgloss
+and Bubble Tea count one, or two when `RUNEWIDTH_EASTASIAN=1` is set. A string truncated with one
+and laid out with the other shifts columns and borders, so `internal/ui/helpers.go` makes
+go-runewidth count as Lipgloss does. The cost is a terminal that draws them two cells wide, which
+some do in those locales: lazyftp looks misaligned there until the variable is set.
+
 **The `client` package returns errors and never prints.** What the user is told, and whether it
 reaches the log panel or a file, is the UI's decision.
 
